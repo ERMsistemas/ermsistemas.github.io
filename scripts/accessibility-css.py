@@ -2,12 +2,14 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import shutil
+import os
 css=Path('src/index.css').read_text().replace('@import "tailwindcss";','')
 card='''<article class="card guidance-card" style="background:var(--lav-l)"><span class="ico">🧭</span><h2>Comunicação e linguagem</h2><p>Apoio à expressão e à comunicação alternativa.</p><div class="btns"><button class="btn ghost sm">Prancha de comunicação →</button><button class="btn ghost sm">Ver orientações →</button></div></article>'''
 nav=''.join(f'<a href="#" class="tab"><span class="e">🧭</span><span class="n-longo">{s}</span><span class="n-curto">{s}</span></a>' for s in ['Início','Orientações','Aprender','Criança','Família'])
-html=f'''<html lang="pt-BR"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head><body><header class="top"><div class="wrap"><button class="brand"><span class="brand-tx"><b>Ludicamente</b><small class="l1">Orientação Parental</small></span></button><div class="fsbtns"><button>Buscar</button><button aria-label="Quem sou">?</button></div></div><div class="wrap"><div class="portal-preferences-bar" role="group" aria-label="Acessibilidade e preferências"><div class="settings-grid"><div><label for="theme">Aparência</label><select id="theme"><option>Sistema</option></select></div><div><label for="lang">Idioma</label><select id="lang"><option>Português (Brasil)</option></select></div><div class="settings-toggles"><label><input type="checkbox">Reduzir movimentos</label></div></div></div></div></header><nav class="tabs"><div class="wrap">{nav}</div></nav><main class="wrap"><div class="banner" style="background:var(--lav-l)"><span class="big">🧭</span><div><h1>O que vamos entender hoje?</h1><p>Encontre orientações para cada etapa do desenvolvimento.</p></div></div><div class="guidance-grid">{card*8}</div></main></body></html>'''
+html=f'''<html lang="pt-BR"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>{css}</style></head><body><header class="top"><div class="wrap"><button class="brand"><span class="brand-tx"><b>Ludicamente</b><small class="l1">Orientação Parental</small></span></button><div class="fsbtns"><button>Buscar</button><button aria-label="Quem sou">?</button></div></div><div class="wrap"><div class="portal-preferences-bar" role="group" aria-label="Acessibilidade e preferências"><div class="settings-grid"><div><label for="theme">Aparência</label><select id="theme"><option>Sistema</option><option>Claro</option><option>Escuro</option></select></div><div><label for="lang">Idioma</label><select id="lang"><option>Português (Brasil)</option><option>English</option><option>Español</option></select></div><div class="settings-toggles"><label><input type="checkbox">Reduzir movimentos</label><label><input type="checkbox">Alto contraste</label><label><input type="checkbox">Modo leitura</label></div><div><label for="voice">Voz da prancha (português)</label><select id="voice"><option>Feminina</option><option>Masculina</option><option>Voz do dispositivo</option></select><button class="btn ghost sm">Mais vozes na prancha</button></div><div><button class="btn ghost">Restaurar aparência padrão</button></div></div></div></div></header><nav class="tabs"><div class="wrap">{nav}</div></nav><main class="wrap"><div class="banner" style="background:var(--lav-l)"><span class="big">🧭</span><div><h1>O que vamos entender hoje?</h1><p>Encontre orientações para cada etapa do desenvolvimento.</p></div></div><div class="guidance-grid">{card*8}</div></main></body></html>'''
 with sync_playwright() as p:
-    binary=shutil.which('chromium')
+    # Use the pinned Playwright browser in CI.
+    binary=None if os.environ.get('CI') else shutil.which('chromium')
     browser=p.chromium.launch(executable_path=binary) if binary else p.chromium.launch()
     for theme in ('light','dark'):
         for contrast in ('normal','high'):
@@ -18,6 +20,11 @@ with sync_playwright() as p:
                 result=page.evaluate('''()=>({scroll:document.documentElement.scrollWidth,viewport:innerWidth,minTarget:Math.min(...Array.from(document.querySelectorAll('.tab, .guidance-card button, select')).map(el=>el.getBoundingClientRect().height)),overflow:[...document.querySelectorAll('main *,header *,nav *')].filter(el=>el.getBoundingClientRect().right>innerWidth+2).map(e=>[e.tagName,e.className,e.textContent.slice(0,30),e.getBoundingClientRect().right]).slice(0,5)})''')
                 assert result['scroll']<=width+2,(theme,contrast,width,font,result)
                 assert result['minTarget']>=44,(theme,contrast,width,font,result)
+                for selector in ('#theme','#lang','#voice'):
+                    control=page.locator(selector)
+                    assert control.is_visible(),(selector,theme,contrast,width,font)
+                    rect=control.bounding_box()
+                    assert rect and rect['x']>=0 and rect['x']+rect['width']<=width+2,(selector,rect,width,font)
                 print('CSS fixture OK',theme,contrast,width,font,result)
                 page.close()
     browser.close()

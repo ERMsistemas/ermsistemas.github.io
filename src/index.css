@@ -2021,3 +2021,35 @@ canvas:focus-visible{outline:4px solid var(--focus);outline-offset:3px;}
 @media print{.portal-preferences-bar{display:none!important;}}
 @media(max-width:760px){.fsbtns .quem span,.fsbtns .ia-top-btn{display:inline-flex;}.fsbtns .quem,.fsbtns .ia-top-btn{align-items:center;justify-content:center;white-space:normal;}}
 .portal-preferences-bar .settings-toggles label{min-width:44px;min-height:44px;}
+
+/* V0.4.8: constrain the preference bar independently of native select
+   intrinsic widths (Chromium 143/Ubuntu, 320 CSS px and 200% text). */
+.top .portal-preferences-bar {
+  width: 100%;
+  max-width: min(100%, 1100px);
+  min-width: 0;
+  box-sizing: border-box;
+}
+.portal-preferences-bar .settings-grid,
+.portal-preferences-bar .settings-grid > div {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+.portal-preferences-bar label {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+@media (max-width:760px) {
+  .top .portal-preferences-bar .settings-grid {
+    display: grid;
+    width: 100%;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .portal-preferences-bar .settings-grid > div {width:100%;}
+  .portal-preferences-bar .settings-grid > div:not(.settings-toggles) {display:grid;grid-template-columns:minmax(0,1fr);}
+  .portal-preferences-bar .settings-grid select {
+    width:100%; min-width:0; max-width:100%; box-sizing:border-box;
+  }
+  .portal-preferences-bar .settings-toggles {display:flex;flex-wrap:wrap;}
+  .portal-preferences-bar .settings-toggles label {flex:0 1 auto;}
+  .portal-preferences-bar .btn {min-width:0;width:100%;overflow-wrap:anywhere;}
+}

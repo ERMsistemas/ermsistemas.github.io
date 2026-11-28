@@ -23,6 +23,8 @@ import {
   SONS,
   TRANSP_JOGO,
 } from '../data/portalData';
+import { toolText } from '../utils/interfaceText';
+import { useText, usePortal } from './PortalPreferences';
 import { BrotinhoMascot } from './BrotinhoMascot';
 
 interface CriancaPageProps {
@@ -92,7 +94,12 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   // Prancha AAC
   const [pranchaCat, setPranchaCat] = useState(PRANCHA[0].id);
   const [lastSpoken, setLastSpoken] = useState('');
-  const [fullscreenPrancha, setFullscreenPrancha] = useState(false);
+  const [expanded,setExpanded]=useState(false);const toolRef=useRef<HTMLElement>(null);const tx=useText();const {locale}=usePortal();
+  const closeExpanded=()=>{setExpanded(false);if(document.fullscreenElement===toolRef.current && document.exitFullscreen)void document.exitFullscreen().catch(()=>{});};
+  const toggleExpanded=()=>{if(expanded){closeExpanded();return;}setExpanded(true);const el=toolRef.current;if(el?.requestFullscreen)void el.requestFullscreen().catch(()=>{/* in-page expanded mode */});};
+  useEffect(()=>{setExpanded(false);const el=toolRef.current;return()=>{if(document.fullscreenElement===el && document.exitFullscreen)void document.exitFullscreen().catch(()=>{});};},[activeTool]);
+  useEffect(()=>{if(!expanded)return;document.documentElement.dataset.toolExpanded='true';let enteredNative=!!document.fullscreenElement;const change=()=>{if(document.fullscreenElement===toolRef.current)enteredNative=true;else if(enteredNative)setExpanded(false);};const esc=(e:KeyboardEvent)=>{if(e.key==='Escape')closeExpanded();};document.addEventListener('fullscreenchange',change);document.addEventListener('keydown',esc);return()=>{delete document.documentElement.dataset.toolExpanded;document.removeEventListener('keydown',esc);document.removeEventListener('fullscreenchange',change);};},[expanded]);
+  useEffect(()=>{const sync=()=>{stopBoard();setBoardStatus('');try{setBoardVoice(parseBoardVoice(localStorage.getItem(BOARD_VOICE_KEY)));}catch{/* optional */}};window.addEventListener('ludicamente-voice',sync);return()=>window.removeEventListener('ludicamente-voice',sync);},[]);
   const [boardVoice, setBoardVoice] = useState<BoardVoice>(() => {
     try { return parseBoardVoice(localStorage.getItem(BOARD_VOICE_KEY)); } catch { return 'feminina'; }
   });
@@ -115,12 +122,13 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
     return () => synth.removeEventListener('voiceschanged', refresh);
   }, []);
   useEffect(() => {
-    if (activeTool !== 'prancha') { setFullscreenPrancha(false); setBoardStatus(''); }
+    if (activeTool !== 'prancha') { setBoardStatus(''); }
     return () => stopBoard();
   }, [activeTool]);
   const selectBoardVoice = (voice: BoardVoice) => {
     stopBoard(); setBoardVoice(voice); setBoardStatus('');
     try { localStorage.setItem(BOARD_VOICE_KEY, voice); } catch { /* storage optional */ }
+    window.dispatchEvent(new Event('ludicamente-voice'));
   };
   const playBoard = (phrase: string) => {
     stopBoard(); const ticket = playbackId.current;
@@ -669,12 +677,12 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   // Menu view when no specific tool is selected
   if (!activeTool) {
     return (
-      <section className="page" aria-label="Com a criança">
+      <section className="page" lang={locale} aria-label={tx(["Com a criança","With your child","Con los niños"])}>
         <div className="banner" style={{ background: 'linear-gradient(135deg, var(--mint-l), var(--sky-l))' }}>
           <div className="big">🧸</div>
           <div>
-            <h1>Com a criança</h1>
-            <p>Ferramentas visuais e brincadeiras para usar juntos — no celular, sem precisar de internet.</p>
+            <h1>{tx(["Com a criança","With your child","Con los niños"])}</h1>
+            <p>{tx(["Ferramentas visuais e brincadeiras para usar juntos.","Visual tools and games to enjoy together.","Herramientas visuales y juegos para disfrutar juntos."])}</p>
           </div>
         </div>
 
@@ -688,8 +696,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
               onClick={() => onSelectTool(f.id)}
             >
               <span className="ico">{f.e}</span>
-              <h3>{f.t}</h3>
-              <p>{f.d}</p>
+              <h3>{tx(toolText[f.id].title)}</h3>
+              <p>{tx(toolText[f.id].description)}</p>
             </button>
           ))}
         </div>
@@ -700,50 +708,45 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   const currentMeta = FERRAMENTAS.find((f) => f.id === activeTool);
 
   return (
-    <section className="page" aria-label={currentMeta?.t || 'Ferramenta infantil'}>
+    <section className="page" ref={toolRef} aria-label={currentMeta?.t || 'Ferramenta infantil'}>
       <div className="voltar-bar">
         <button type="button" className="btn sm" onClick={() => onSelectTool(null)}>
-          ← Todas as ferramentas
+          {tx(["← Todas as ferramentas","← All tools","← Todas las herramientas"])}
         </button>
+        <button type="button" className="btn ghost sm" lang={locale} aria-pressed={expanded} onClick={toggleExpanded}>{expanded?tx(["↙ Sair da tela cheia","↙ Exit full screen","↙ Salir de pantalla completa"]):tx(["⛶ Tela cheia","⛶ Full screen","⛶ Pantalla completa"])}</button>
         {currentMeta ? (
           <span className="tag" style={{ background: `var(--${currentMeta.cor}-l)`, color: 'var(--ink)' }}>
-            {currentMeta.e} {currentMeta.t}
+            {currentMeta.e} {tx(toolText[currentMeta.id].title)}
           </span>
         ) : null}
       </div>
 
       {/* 1. Prancha de Comunicação */}
       {activeTool === 'prancha' && (
-        <div className="widget" style={fullscreenPrancha ? { position: 'fixed', inset: 0, zIndex: 70, borderRadius: 0, overflow: 'auto' } : undefined}>
+        <div className="widget">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
-              <h3>🗣️ Prancha de comunicação</h3>
-              <p className="sub" style={{ margin: 0 }}>Toque em um cartão para falar em voz alta.</p>
+              <h3 lang={locale}>🗣️ {tx(toolText.prancha.title)}</h3>
+              <p className="sub" lang={locale} style={{ margin: 0 }}>{tx(["Toque em um cartão para falar em voz alta.","Tap a card to speak aloud (Portuguese).","Toca una tarjeta para hablar en voz alta (portugués)."] )}</p>
             </div>
-            <button
-              type="button"
-              className="btn ghost sm"
-              onClick={() => setFullscreenPrancha((f) => !f)}
-            >
-              {fullscreenPrancha ? '↙ Sair da tela cheia' : '⛶ Tela cheia'}
-            </button>
+
           </div>
 
           <div style={{ margin: '14px 0', display: 'grid', gap: 8, justifyItems: 'center' }}>
-            <b id="board-voice-label">Voz da prancha</b>
+            <b id="board-voice-label" lang={locale}>{tx(["Voz da prancha","Board voice","Voz del tablero"])}</b>
             <div className="chips" role="group" aria-labelledby="board-voice-label" style={{ justifyContent: 'center' }}>
-              <button type="button" className="chip" aria-pressed={boardVoice === 'feminina'} onClick={() => selectBoardVoice('feminina')}>👩 Feminina</button>
-              <button type="button" className="chip" aria-pressed={boardVoice === 'masculina'} onClick={() => selectBoardVoice('masculina')}>👨 Masculina</button>
+              <button type="button" className="chip" aria-pressed={boardVoice === 'feminina'} onClick={() => selectBoardVoice('feminina')} lang={locale}>👩 {tx(["Feminina","Female","Femenina"])}</button>
+              <button type="button" className="chip" aria-pressed={boardVoice === 'masculina'} onClick={() => selectBoardVoice('masculina')} lang={locale}>👨 {tx(["Masculina","Male","Masculina"])}</button>
             </div>
-            <label htmlFor="board-device-voice">Outras vozes em português</label>
+            <label htmlFor="board-device-voice" lang={locale}>{tx(["Outras vozes em português","Other Portuguese voices","Otras voces en portugués"])}</label>
             <select id="board-device-voice" value={deviceVoices.some(v => `device:${v.voiceURI}` === boardVoice) ? boardVoice : ''} onChange={e => selectBoardVoice(e.target.value ? parseBoardVoice(e.target.value) : 'feminina')} style={{maxWidth: '100%', minWidth: 0, padding: '9px 12px', border: '1px solid var(--line)', borderRadius: 12, background: 'var(--card)', color: 'var(--ink)'}}>
-              <option value="">{deviceVoices.length ? 'Escolher voz do dispositivo' : 'Nenhuma outra voz disponível'}</option>
+              <option value="">{deviceVoices.length ? tx(['Escolher voz do dispositivo','Select device voice','Elegir voz del dispositivo']) : tx(['Nenhuma outra voz disponível','No other voices available','No hay otras voces disponibles'])}</option>
               {deviceVoices.map(v => <option key={v.voiceURI} value={`device:${v.voiceURI}`}>{v.name} ({v.lang}){v.localService ? '' : ' · serviço online'}</option>)}
             </select>
             <p className="sub" style={{margin: 0, textAlign: 'center'}}>Feminina e masculina são vozes sintetizadas em português brasileiro, disponíveis sem serviço externo. Outras vozes dependem do dispositivo; algumas podem usar a internet.</p>
             <div className="btns" style={{justifyContent: 'center', marginTop: 0}}>
-              <button type="button" className="btn ghost sm" onClick={() => playBoard('Quero água')}>🔊 Testar voz</button>
-              <button type="button" className="btn ghost sm" onClick={() => { stopBoard(); setBoardStatus(''); }}>⏹ Parar áudio</button>
+              <button type="button" className="btn ghost sm" onClick={() => playBoard('Quero água')} lang={locale}>🔊 {tx(["Testar voz","Test voice","Probar voz"])}</button>
+              <button type="button" className="btn ghost sm" onClick={() => { stopBoard(); setBoardStatus(''); }} lang={locale}>⏹ {tx(["Parar áudio","Stop audio","Detener audio"])}</button>
             </div>
             <span role="status" aria-live="polite">{boardStatus}</span>
           </div>
@@ -986,7 +989,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
               type="text"
               value={customRotText}
               onChange={(e) => setCustomRotText(e.target.value)}
-              placeholder="Ou digite um passo personalizado..."
+              aria-label="Passo personalizado da rotina" placeholder="Ou digite um passo personalizado..."
             />
             <button
               type="button"
@@ -1006,39 +1009,14 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
 
           <div className="rot-lista">
             {rotina.map((item, idx) => (
-              <div
-                key={item.id}
-                className={`rot-item ${item.done ? 'ok' : ''}`}
-                onClick={() =>
-                  setRotina((prev) =>
-                    prev.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x))
-                  )
-                }
-                style={{ cursor: 'pointer' }}
-              >
-                <span className="n">{idx + 1}</span>
-                <span className="em">{item.e}</span>
-                <span className="lb">{item.t}</span>
-                <div className="ctr" onClick={(e) => e.stopPropagation()}>
-                  <button
-                    type="button"
-                    aria-label="Mover para esquerda"
-                    onClick={() => {
-                      if (idx === 0) return;
-                      const copy = [...rotina];
-                      [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
-                      setRotina(copy);
-                    }}
-                  >
-                    ←
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Remover"
-                    onClick={() => setRotina((prev) => prev.filter((x) => x.id !== item.id))}
-                  >
-                    ✕
-                  </button>
+              <div key={item.id} className={`rot-item ${item.done ? 'ok' : ''}`}>
+                <button type="button" className="routine-toggle" aria-pressed={!!item.done} onClick={()=>setRotina(prev=>prev.map(x=>x.id===item.id?{...x,done:!x.done}:x))}>
+                  <span className="n">{idx+1}</span><span className="em" aria-hidden="true">{item.e}</span><span className="lb">{item.t}</span><span>{item.done?'Concluído':'Marcar como concluído'}</span>
+                </button>
+                <div className="ctr">
+                  <button type="button" disabled={idx===0} aria-label={`Mover para esquerda: ${item.t}`} onClick={()=>{if(idx===0)return;const copy=[...rotina];[copy[idx-1],copy[idx]]=[copy[idx],copy[idx-1]];setRotina(copy);}}>←</button>
+                  <button type="button" disabled={idx===rotina.length-1} aria-label={`Mover para direita: ${item.t}`} onClick={()=>{if(idx>=rotina.length-1)return;const copy=[...rotina];[copy[idx+1],copy[idx]]=[copy[idx],copy[idx+1]];setRotina(copy);}}>→</button>
+                  <button type="button" aria-label={`Remover: ${item.t}`} onClick={()=>setRotina(prev=>prev.filter(x=>x.id!==item.id))}>✕</button>
                 </div>
               </div>
             ))}
@@ -1267,9 +1245,9 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     className="pcard"
                     style={{
                       background: 'swatch' in op && op.swatch ? op.swatch : 'var(--card)',
-                      color: 'swatch' in op && op.swatch ? '#fff' : 'var(--ink)',
+                      color: 'var(--ink)',
                       borderColor: 'var(--line)',
-                      textShadow: 'swatch' in op && op.swatch ? '0 1px 4px rgba(0,0,0,0.4)' : undefined,
+                      textShadow: 'none',
                     }}
                     onClick={() => handleQuizOption(op.key)}
                   >
@@ -1277,13 +1255,13 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     {'big' in op && op.big ? (
                       <span style={{ fontSize: '2.4rem', fontWeight: 900 }}>{op.label}</span>
                     ) : op.label ? (
-                      <span className="pt">{op.label}</span>
+                      <span className={'swatch' in op && op.swatch ? "pt game-label" : "pt"}>{op.label}</span>
                     ) : null}
                   </button>
                 ))}
               </div>
               {quizFeedback ? (
-                <div className="dica" style={{ marginBottom: 0 }}>
+                <div className="dica" role="status" style={{ marginBottom: 0 }}>
                   {quizFeedback}
                 </div>
               ) : null}
@@ -1297,10 +1275,11 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   <button
                     key={card.id}
                     type="button"
+                    aria-label={`Carta ${idx+1}: ${card.flipped||card.matched?(EMOCOES.find(e=>e.e===card.e)?.nome||card.e):'virada para baixo'}${card.matched?', par encontrado':''}`}
                     className="pcard"
                     style={{
                       minHeight: 84,
-                      background: card.matched ? 'var(--mint-l)' : card.flipped ? '#fff' : 'var(--lav-l)',
+                      background: card.matched ? 'var(--mint-l)' : card.flipped ? 'var(--card)' : 'var(--lav-l)',
                       borderColor: card.matched ? 'var(--mint)' : 'var(--lav)',
                     }}
                     onClick={() => {
@@ -1369,8 +1348,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                       aspectRatio: '1',
                       minHeight: 74,
                       background: b.popped ? 'var(--bg)' : b.cor,
-                      color: '#fff',
-                      borderColor: '#fff',
+                      color: 'var(--ink)',
+                      borderColor: 'var(--line)',
                       opacity: b.popped ? 0.3 : 1,
                     }}
                     onClick={() => {
@@ -1380,7 +1359,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                       );
                     }}
                   >
-                    <span style={{ fontSize: '1.5rem' }}>{b.popped ? '✨' : b.num}</span>
+                    <span className="game-label" style={{ fontSize: '1.5rem' }}>{b.popped ? '✨' : b.num}</span>
                   </button>
                 ))}
               </div>
@@ -1432,7 +1411,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     className="pcard"
                     style={{
                       background: CORES_JOGO[pad][1],
-                      color: '#fff',
+                      color: 'var(--ink)',
                       borderColor: seqPlaying === pad ? '#2D2A4A' : '#fff',
                       transform: seqPlaying === pad ? 'scale(1.06)' : undefined,
                     }}
@@ -1453,7 +1432,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                       }
                     }}
                   >
-                    <span className="pt">{CORES_JOGO[pad][0]}</span>
+                    <span className="pt game-label">{CORES_JOGO[pad][0]}</span>
                   </button>
                 ))}
               </div>
@@ -1470,9 +1449,9 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     className="chip"
                     aria-pressed={drawColor === hex}
                     onClick={() => setDrawColor(hex)}
-                    style={{ background: hex, color: '#fff', borderColor: drawColor === hex ? '#2D2A4A' : 'transparent' }}
+                    style={{ background: hex, color: 'var(--ink)', borderColor: drawColor === hex ? '#2D2A4A' : 'transparent' }}
                   >
-                    {nome}
+                    <span className="game-label">{nome}</span>
                   </button>
                 ))}
                 <button
@@ -1490,6 +1469,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
               </div>
               <canvas
                 ref={canvasDrawRef}
+                aria-label="Área de desenho livre (toque ou ponteiro)" role="img"
                 width={640}
                 height={320}
                 style={{
@@ -1523,6 +1503,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   ctx.lineTo(((e.clientX - rect.left) / rect.width) * c.width, ((e.clientY - rect.top) / rect.height) * c.height);
                   ctx.stroke();
                 }}
+                onPointerCancel={()=>{isDrawingRef.current=false;}}
                 onPointerUp={() => {
                   isDrawingRef.current = false;
                 }}
@@ -1548,12 +1529,12 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   style={{
                     minHeight: 150,
                     background: String(hex),
-                    color: '#fff',
-                    borderColor: '#fff',
+                    color: 'var(--ink)',
+                    borderColor: 'var(--line)',
                   }}
                   onClick={() => playTone(Number(freq), 0.45, 'triangle')}
                 >
-                  <span className="pt">{nota}</span>
+                  <span className="pt game-label">{nota}</span>
                 </button>
               ))}
             </div>
@@ -1575,7 +1556,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 <button
                   key={idx}
                   type="button"
-                  className={`flip ${flipped ? 'virado' : ''}`}
+                  className={`flip ${flipped ? 'virado' : ''}`} aria-pressed={flipped} aria-label={flipped?`${m.v?'Verdade':'Mito'}: ${m.x}`:m.t}
                   onClick={() => setFlippedMitos((prev) => ({ ...prev, [idx]: !prev[idx] }))}
                 >
                   <div className="in">

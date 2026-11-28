@@ -8,7 +8,7 @@ import {
   SECOES_FAM,
 } from '../data/portalData';
 import { localNews, LocalNewsKind } from '../data/novidades';
-import { PLATFORM_PAGES, PortalPageId } from '../data/pagesData';
+import { PortalPageId } from '../data/pagesData';
 import {
   RemoteArtigo,
   RemoteCartilha,
@@ -19,6 +19,7 @@ import {
 } from '../services/preview';
 import { BrotinhoMascot } from './BrotinhoMascot';
 import { resolveReading } from '../utils/readingMaterial';
+import { useText,usePortal } from './PortalPreferences';
 import { ReadingActions } from './ReadingActions';
 
 const FALAS_MASCOTE = [
@@ -62,6 +63,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   onOpenModalItem,
   onOpenAiChat,
 }) => {
+  const tx=useText();const {locale}=usePortal();
   const [falaIdx, setFalaIdx] = useState(0);
   const [conviteIdx, setConviteIdx] = useState(() => new Date().getDate() % BRINCADEIRAS.length);
 
@@ -413,27 +415,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </div>
 
-      {/* Páginas e núcleos da plataforma (15 páginas solicitadas) */}
-      <div className="secao">
-        <h2>🧭 Páginas da plataforma</h2>
-        <p className="sub">Acesse diretamente os 15 núcleos temáticos, biblioteca, oficinas, rede de apoio, área das famílias e indicadores.</p>
-        <div className="pages-dir-grid">
-          {PLATFORM_PAGES.map((pg) => (
-            <button
-              key={pg.id}
-              type="button"
-              className="card"
-              onClick={() => onOpenPage(pg.id)}
-            >
-              <span className="ico" style={{ background: `var(--${pg.cor}-l)` }}>
-                {pg.e}
-              </span>
-              <h3>{pg.titulo}</h3>
-              <p>{pg.subtitulo}</p>
-            </button>
-          ))}
-        </div>
-      </div>
+      <div className="secao"><div lang={locale}><h2>🧭 {tx(["Orientações","Guidance","Orientaciones"])}</h2><p className="sub">{tx(["Encontre orientações para cada etapa do desenvolvimento.","Find guidance for every stage of development.","Encuentra orientaciones para cada etapa del desarrollo."])}</p><button type="button" className="btn lav" onClick={()=>onNavigateTab('paginas')}>{tx(["Explorar orientações","Explore guidance","Explorar orientaciones"])} →</button></div></div>
 
       {/* Um convite para hoje */}
       <div className="secao">

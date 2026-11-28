@@ -1,12 +1,15 @@
 import React, { useState } from 'react';
 import { ReadingMaterial, downloadReading, printReading } from '../utils/readingMaterial';
+import { FavoriteButton, useText,usePortal } from './PortalPreferences';
 export function ReadingActions({material, onOpen}: {material: ReadingMaterial; onOpen: () => void}) {
   const [error, setError] = useState('');
+  const t=useText();const {locale}=usePortal();
   return <div style={{marginTop: 'auto', paddingTop: 8}}>
-    <div className="btns" style={{marginTop: 0}}>
-      <button type="button" className="btn sky sm" onClick={onOpen}>👀 Abrir</button>
-      <button type="button" className="btn ghost sm" onClick={() => downloadReading(material)}>⬇ Baixar</button>
-      <button type="button" className="btn ghost sm" onClick={() => setError(printReading(material) ? '' : 'Permita abrir a prévia de impressão no navegador.')}>🖨️ Imprimir</button>
+    <div className="btns" lang={locale} style={{marginTop: 0}}>
+      <button type="button" className="btn sky sm" onClick={onOpen}>{t(["👀 Abrir","👀 Open","👀 Abrir"])}</button>
+      <button type="button" className="btn ghost sm" onClick={() => downloadReading(material)}>{t(["⬇ Baixar","⬇ Download","⬇ Descargar"])}</button>
+      <button type="button" className="btn ghost sm" onClick={() => setError(printReading(material) ? '' : t(['Permita abrir a prévia de impressão no navegador.','Allow the print preview window.','Permita abrir la vista previa de impresión.']))}>{t(["🖨️ Imprimir","🖨️ Print","🖨️ Imprimir"])}</button>
+      <FavoriteButton material={material} />
     </div>
     {error && <p role="status" className="nota">{error}</p>}
   </div>;

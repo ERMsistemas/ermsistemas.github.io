@@ -1,4 +1,4 @@
-# Ludicamente – Orientação Parental | V0.4.5
+# Ludicamente – Orientação Parental | V0.4.6
 
 **Prévia técnica de desenvolvimento, não homologada para produção.** Base: ZIP V0.0, preservado separadamente. Referência de desenvolvimento: Relatório Mestre RM 1.0 e Kanban Ludicamente. A identidade visual definitiva e as funcionalidades faltantes serão implementadas nas próximas versões.
 
@@ -67,3 +67,6 @@ Correção solicitada nos cartões da seção Novidades da página inicial: aç�
 Tema claro, escuro e sistema, com preferência local, tokens de superfície e contraste, sem alterar os materiais impressos. Meta WCAG 2.2 AAA; auditoria integral ainda pendente.
 
 Internacionalização inicial: Português (Brasil), English e Español na navegação, controles, aviso técnico e rodapé. O seletor salva a preferência; conteúdo interno e diálogos ainda são pt-BR, marcados com `lang` e aviso de tradução em andamento. Tradução integral de páginas, jogos, busca, áudios e acervo, com revisão editorial, é pendente. Não declarar a plataforma integralmente trilíngue.
+
+## V0.4.6
+Orientações com oito temas, redistribuição por atalhos e rotas antigas preservadas. Central de preferências, contraste, movimento, fonte, favoritos locais, modo leitura, expansão das ferramentas e caminho de navegação. Traduções parciais e meta AAA; ver relatório e testes, sem declaração de conformidade.

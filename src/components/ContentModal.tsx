@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { resolveReading, downloadReading, printReading } from '../utils/readingMaterial';
 import {
   RemoteArtigo,
@@ -7,6 +7,7 @@ import {
 } from '../services/preview';
 import { KnowledgeDoc, searchPortalContent } from '../utils/knowledgeSearch';
 
+import { FavoriteButton, usePortal, useText } from './PortalPreferences';
 export type ModalTarget =
   | { kind: 'artigo'; id: string }
   | { kind: 'estudo'; id: string }
@@ -46,6 +47,16 @@ export const ContentModal: React.FC<ContentModalProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [speaking, setSpeaking] = useState(false);
+  const {locale,readingMode,setReadingMode}=usePortal();const t=useText();
+  const dialogRef=useRef<HTMLDivElement>(null);const closeRef=useRef(onClose);closeRef.current=onClose;
+  const modalKey=target ? (target.kind==='busca'?'busca':`${target.kind}:${target.id}`) : '';
+  useEffect(()=>{if(!modalKey)return;const dialog=dialogRef.current;if(!dialog)return;
+    const getFocusable=()=>Array.from(dialog.querySelectorAll<HTMLElement>('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex="0"]')).filter(e=>e.getClientRects().length>0);
+    (dialog.querySelector<HTMLElement>('input[type="search"]')||getFocusable()[0]||dialog).focus();
+    const handle=(e:KeyboardEvent)=>{if(e.key==='Escape'){e.preventDefault();closeRef.current();return;}if(e.key==='Tab'){const list=getFocusable();const first=list[0],last=list[list.length-1];if(!first){e.preventDefault();dialog.focus();}else if(e.shiftKey&&(document.activeElement===first||!dialog.contains(document.activeElement))){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||!dialog.contains(document.activeElement))){e.preventDefault();first.focus();}}};
+    document.addEventListener('keydown',handle);const overflow=document.body.style.overflow;document.body.style.overflow='hidden';
+    return()=>{document.removeEventListener('keydown',handle);document.body.style.overflow=overflow;};
+  },[modalKey]);
 
   useEffect(() => {
     setSpeaking(false);
@@ -69,19 +80,18 @@ export const ContentModal: React.FC<ContentModalProps> = ({
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="folha" role="dialog" aria-modal="true" aria-label="Buscar no portal">
+        <div className="folha" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t(["Buscar no portal","Search the portal","Buscar en el portal"])}>
           <div className="cab" style={{ background: 'var(--sky-l)' }}>
-            <button type="button" className="fechar" onClick={onClose} aria-label="Fechar busca">
+            <button type="button" className="fechar" onClick={onClose} aria-label={t(["Fechar busca","Close search","Cerrar búsqueda"])} lang={locale}>
               ✕
             </button>
-            <h2>🔍 Buscar no portal</h2>
+            <h2 lang={locale}>🔍 {t(["Buscar no portal","Search the portal","Buscar en el portal"])}</h2>
             <input
               type="search"
-              autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Digite um tema: crise, telas, escola, TDAH, direitos, timer..."
-              aria-label="Campo de busca"
+              lang={locale} placeholder={t(["Digite um tema em português: crise, telas, escola, TDAH...","Enter a topic in Portuguese: crise, telas, escola, TDAH...","Introduce un tema en portugués: crise, telas, escola, TDAH..."])}
+              aria-label={t(["Campo de busca","Search field","Campo de búsqueda"])}
               style={{ marginTop: 10 }}
             />
           </div>
@@ -103,7 +113,7 @@ export const ContentModal: React.FC<ContentModalProps> = ({
             ))}
             {hits.length === 0 ? (
               <div className="vazio" style={{ marginTop: 10 }}>
-                Nenhum resultado encontrado para &quot;{searchQuery}&quot;.
+                <span lang={locale}>{t(["Nenhum resultado encontrado para","No results found for","No se encontraron resultados para"])} &quot;{searchQuery}&quot;.</span>
                 <div className="btns" style={{ justifyContent: 'center', marginTop: 10 }}>
                   <button
                     type="button"
@@ -160,9 +170,9 @@ export const ContentModal: React.FC<ContentModalProps> = ({
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="folha" role="dialog" aria-modal="true" aria-label={title}>
+      <div className={`folha ${readingMode?'reading-mode':''}`} ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}>
         <div className="cab" style={{ background: `var(--${areaCor}-l)` }}>
-          <button type="button" className="fechar" onClick={onClose} aria-label="Fechar leitura">
+          <button type="button" className="fechar" onClick={onClose} aria-label={t(["Fechar leitura","Close reading","Cerrar lectura"])} lang={locale}>
             ✕
           </button>
           <div className="meta-inline" style={{ paddingTop: 0 }}>
@@ -192,23 +202,23 @@ export const ContentModal: React.FC<ContentModalProps> = ({
           <p className="sub">Avaliações online em preparação.</p>
         </div>
 
-        <div className="acoes">
+        <div className="acoes"><button type="button" className="btn ghost sm" lang={locale} aria-pressed={readingMode} onClick={()=>setReadingMode(!readingMode)}>{t(['Modo leitura','Reading mode','Modo lectura'])}</button><FavoriteButton material={material}/>
           {markReadId ? (
             <button
               type="button"
               className={`btn sm ${readIds.includes(markReadId) ? 'mint' : 'sun'}`}
               onClick={() => onToggleRead(markReadId!)}
             >
-              {readIds.includes(markReadId) ? '✔ Lido na jornada' : '⭐ Marcar como lido'}
+              {readIds.includes(markReadId) ? t(['✔ Lido na jornada','✔ Read in journey','✔ Leído en el recorrido']) : t(['⭐ Marcar como lido','⭐ Mark as read','⭐ Marcar como leído'])}
             </button>
           ) : null}
           <button type="button" className="btn lav sm" onClick={handleToggleSpeak}>
-            {speaking ? '⏸ Parar leitura' : '🔊 Ouvir'}
+            {speaking ? t(['⏸ Parar leitura','⏸ Stop reading','⏸ Detener lectura']) : t(['🔊 Ouvir','🔊 Listen (Portuguese)','🔊 Escuchar (portugués)'])}
           </button>
           <button type="button" className="btn sky sm" onClick={() => downloadReading(material)}>
-            ⬇ Baixar texto
+            ⬇ {t(["Baixar texto","Download text","Descargar texto"])}
           </button>
-          <button type="button" className="btn ghost sm" onClick={() => { if (!printReading(material)) onToast('Permita abrir a prévia de impressão no navegador.'); }}>🖨️ Imprimir</button>
+          <button type="button" className="btn ghost sm" onClick={() => { if (!printReading(material)) onToast('Permita abrir a prévia de impressão no navegador.'); }} lang={locale}>🖨️ {t(["Imprimir","Print","Imprimir"])}</button>
           <button
             type="button"
             className="btn coral sm"
@@ -219,8 +229,8 @@ export const ContentModal: React.FC<ContentModalProps> = ({
           >
             🤖 IA em preparação
           </button>
-          <button type="button" className="btn ghost sm" onClick={onClose}>
-            Fechar
+          <button type="button" className="btn ghost sm" lang={locale} onClick={onClose}>
+            {t(["Fechar","Close","Cerrar"])}
           </button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useRef, lazy, Suspense } from 'react';
 import { PREVIEW_MESSAGE } from './services/preview';
 import type { AgendamentoRecord, IndicadorAlcanceRecord, MaterialFamiliaRecord, RedeApoioRecord, RemoteArtigo, RemoteCartilha, RemoteEstudo, RemoteEvento, RemoteVideo, SiteConfigData, SugestaoRecord } from './services/preview';
 import { PortalPageId } from './data/pagesData';
@@ -6,9 +6,7 @@ import { buildKnowledgeCatalog } from './utils/knowledgeSearch';
 import { BrotinhoMascot } from './components/BrotinhoMascot';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { HomePage } from './components/HomePage';
-import { PortalPagesHub } from './components/PortalPagesHub';
 import { AprenderPage } from './components/AprenderPage';
-import { CriancaPage } from './components/CriancaPage';
 import { FamiliaPage } from './components/FamiliaPage';
 import { SobrePage } from './components/SobrePage';
 import { ContentModal } from './components/ContentModal';
@@ -20,17 +18,27 @@ import { parseTheme, resolveTheme, THEME_KEY, type ThemePreference } from './uti
 
 import { LOCALE_KEY, messages, parseLocale, type Locale } from './utils/locale';
 
+import { PortalPreferences, RelatedPages } from './components/PortalPreferences';
+import { pageOwner, pageNames, localize, type Localized } from './utils/guidance';
+import { FAVORITES_KEY, CONTRAST_KEY, MOTION_KEY, READING_KEY, readPreference, savePreference, parseFavorites, toggleFavorite } from './utils/preferences';
+import { BOARD_VOICE_KEY, parseBoardVoice, type BoardVoice } from './utils/voicePreference';
+import { toolText, familyText } from './utils/interfaceText';
+const CriancaPage = lazy(() => import('./components/CriancaPage').then(m=>({default:m.CriancaPage})));
+const PortalPagesHub = lazy(() => import('./components/PortalPagesHub').then(m=>({default:m.PortalPagesHub})));
+import { resolveReading, readingTargetFromRoute } from './utils/readingMaterial';
 const READ_KEY = 'ludicamente.lidos';
 const FONT_KEY = 'ludicamente.fs';
 
 export default function App() {
   const [route, setRoute] = useState(() => parseHash(window.location.hash));
   const { tab: activeTab, page: activePageId, tool: activeTool, section: activeFamSec, item: activeFamItem, filter: apTipo, modal: modalTarget } = route;
+  const overlayOpener = useRef<HTMLElement|null>(null);
   const [apTema, setApTema] = useState('todos');
   const navigate = useCallback((hash: string, replace = false) => {
     if (window.location.hash === hash) return;
     const current = parseHash(window.location.hash);
     const next = parseHash(hash);
+    if (next.modal && !current.modal) overlayOpener.current=document.activeElement as HTMLElement|null;
     const priorOverlay = current.modal && window.history.state?.ludiOverlay === true;
     if (replace || (current.modal && next.modal)) {
       window.history.replaceState(next.modal && priorOverlay ? {ludiOverlay: true} : null, '', hash);
@@ -38,7 +46,7 @@ export default function App() {
       window.history.pushState(next.modal && !current.modal ? {ludiOverlay: true} : null, '', hash);
     }
     setRoute(parseHash(hash));
-    window.scrollTo({top: 0, behavior: 'auto'});
+    if (!next.modal) window.scrollTo({top: 0, behavior: 'auto'});
   }, []);
   useEffect(() => {
     const sync = () => setRoute(parseHash(window.location.hash));
@@ -51,6 +59,26 @@ export default function App() {
     try { return parseLocale(localStorage.getItem(LOCALE_KEY)); } catch { return 'pt-BR'; }
   });
   const t = messages[locale];
+  const tx = (value: Localized) => localize(locale,value);
+  const [contrast,setContrast]=useState(()=>readPreference(CONTRAST_KEY)==='true');
+  const [reduceMotion,setReduceMotion]=useState(()=>readPreference(MOTION_KEY)==='true');
+  const [readingMode,setReadingMode]=useState(()=>readPreference(READING_KEY)==='true');
+  const [favorites,setFavorites]=useState(()=>parseFavorites(readPreference(FAVORITES_KEY)));
+  const [preferredVoice,setPreferredVoice]=useState<BoardVoice>(()=>parseBoardVoice(readPreference(BOARD_VOICE_KEY)));
+  useEffect(()=>{document.documentElement.dataset.contrast=contrast?'high':'normal'; savePreference(CONTRAST_KEY,String(contrast));},[contrast]);
+  useEffect(()=>{document.documentElement.dataset.reduceMotion=String(reduceMotion); savePreference(MOTION_KEY,String(reduceMotion));},[reduceMotion]);
+  useEffect(()=>savePreference(READING_KEY,String(readingMode)),[readingMode]);
+  useEffect(()=>savePreference(FAVORITES_KEY,JSON.stringify(favorites)),[favorites]);
+  const favoriteAction=useCallback((r:string)=>setFavorites(old=>toggleFavorite(old,r)),[]);
+  useEffect(()=>{const sync=()=>setPreferredVoice(parseBoardVoice(readPreference(BOARD_VOICE_KEY)));window.addEventListener('ludicamente-voice',sync);return()=>window.removeEventListener('ludicamente-voice',sync);},[]);
+  const mainRef=useRef<HTMLElement>(null);
+  const lastPage=useRef('');
+  const pageKey=[activeTab,activePageId,activeTool,activeFamSec,activeFamItem,apTipo].join('/');
+  useEffect(()=>{if(lastPage.current && lastPage.current!==pageKey && !modalTarget) mainRef.current?.focus({preventScroll:true});lastPage.current=pageKey;},[pageKey,modalTarget]);
+  const wasModal=useRef(false);
+  useEffect(()=>{if(wasModal.current && !modalTarget){const opener=overlayOpener.current;overlayOpener.current=null;requestAnimationFrame(()=>{if(opener?.isConnected&&!opener.closest('[inert]'))opener.focus();else mainRef.current?.focus();});}wasModal.current=!!modalTarget;},[modalTarget]);
+  const visibleTab=activeTab==='paginas' && activePageId ? pageOwner(activePageId) : activeTab;
+  const tabLabels:Record<MainTab,string>={inicio:t.home,paginas:t.pages,aprender:t.learn,crianca:t.child,familia:t.family,sobre:t.about,admin:t.admin};
   useEffect(() => {
     document.documentElement.lang = locale;
     document.title = `Ludicamente | ${t.subtitle}`;
@@ -77,7 +105,7 @@ export default function App() {
   const [fontSize, setFontSize] = useState<number>(() => {
     try {
       const saved = Number(localStorage.getItem(FONT_KEY));
-      return saved >= 14 && saved <= 22 ? saved : 16;
+      return saved >= 14 && saved <= 32 ? saved : 16;
     } catch {
       return 16;
     }
@@ -153,6 +181,7 @@ export default function App() {
   const openPage = useCallback((pageId: PortalPageId | null) => navigate(pageId ? `#paginas/${pageId}` : '#paginas'), [navigate]);
   const navigateTab = useCallback((tab: MainTab) => navigate(`#${tab}`), [navigate]);
   const handleOpenRoute = useCallback((target: string) => {
+    if (/^tab:(inicio|paginas|aprender|crianca|familia|sobre|admin)$/.test(target)) {navigate(`#${target.slice(4)}`);return;}
     const hash = catalogRouteToHash(target);
     if (hash) navigate(overlayHash(hash, window.location.hash));
     else showToast('Conteúdo não disponível na prévia local.');
@@ -166,6 +195,9 @@ export default function App() {
 
   return (
     <ErrorBoundary>
+      <PortalPreferences.Provider value={{locale,favorites,toggleFavorite:favoriteAction,readingMode,setReadingMode}}>
+      <div inert={!!modalTarget}>
+      <button className="skip-link" type="button" onClick={()=>mainRef.current?.focus()}>{tx(['Ir ao conteúdo','Skip to content','Saltar al contenido'])}</button>
       <header className="top">
         <div className="wrap">
           <button
@@ -193,21 +225,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={() => setFontSize((f) => Math.max(14, f - 1))}
-              aria-label={t.decrease}
-            >
-              A−
-            </button>
-            <button
-              type="button"
-              onClick={() => setFontSize((f) => Math.min(22, f + 1))}
-              aria-label={t.increase}
-            >
-              A+
-            </button>
-            <button
-              type="button"
-              className="quem"
+              className="quem" aria-label={t.about}
               aria-current={activeTab === 'sobre' ? 'page' : undefined}
               onClick={() => navigateTab('sobre')}
             >
@@ -223,86 +241,27 @@ export default function App() {
             </button>
           </div>
         </div>
-        <div className="wrap appearance-bar">
-          <label htmlFor="portal-theme">{t.appearance}</label>
-          <select id="portal-theme" value={theme} onChange={event => setTheme(parseTheme(event.target.value))}>
-            <option value="system">{t.system}</option>
-            <option value="light">{t.light}</option>
-            <option value="dark">{t.dark}</option>
-          </select>
-          <label htmlFor="portal-language">{t.language}</label>
-          <select id="portal-language" value={locale} onChange={event => setLocale(parseLocale(event.target.value))}>
-            <option value="pt-BR" lang="pt-BR">Português (Brasil)</option>
-            <option value="en" lang="en">English</option>
-            <option value="es" lang="es">Español</option>
-          </select>
-        </div>
+        <div className="wrap"><details className="portal-settings"><summary>{tx(['⚙ Acessibilidade e preferências','⚙ Accessibility and preferences','⚙ Accesibilidad y preferencias'])}</summary>
+          <div className="settings-grid">
+          <div><label htmlFor="portal-theme">{t.appearance}</label><select id="portal-theme" value={theme} onChange={event => setTheme(parseTheme(event.target.value))}><option value="system">{t.system}</option><option value="light">{t.light}</option><option value="dark">{t.dark}</option></select></div>
+          <div><label htmlFor="portal-language">{t.language}</label><select id="portal-language" value={locale} onChange={event=>setLocale(parseLocale(event.target.value))}><option value="pt-BR" lang="pt-BR">Português (Brasil)</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
+          <div><span id="font-label">{tx(['Tamanho do texto','Text size','Tamaño del texto'])}</span><div className="btns" role="group" aria-labelledby="font-label"><button type="button" className="btn ghost sm" disabled={fontSize<=14} onClick={()=>setFontSize(f=>Math.max(14,f-1))} aria-label={t.decrease}>A−</button><output aria-live="polite">{Math.round(fontSize/16*100)}%</output><button type="button" className="btn ghost sm" disabled={fontSize>=32} onClick={()=>setFontSize(f=>Math.min(32,f+1))} aria-label={t.increase}>A+</button></div></div>
+          <div className="settings-toggles"><label><input type="checkbox" checked={contrast} onChange={e=>setContrast(e.target.checked)}/>{tx(['Alto contraste','High contrast','Alto contraste'])}</label><label><input type="checkbox" checked={reduceMotion} onChange={e=>setReduceMotion(e.target.checked)}/>{tx(['Reduzir movimentos','Reduce motion','Reducir movimiento'])}</label><label><input type="checkbox" checked={readingMode} onChange={e=>setReadingMode(e.target.checked)}/>{tx(['Modo leitura','Reading mode','Modo lectura'])}</label></div>
+          <div><label htmlFor="portal-voice">{tx(['Voz da prancha (português)','Board voice (Portuguese)','Voz del tablero (portugués)'])}</label><select id="portal-voice" value={preferredVoice.startsWith('device:')?'device':preferredVoice} onChange={e=>{const v=parseBoardVoice(e.target.value);savePreference(BOARD_VOICE_KEY,v);setPreferredVoice(v);window.dispatchEvent(new Event('ludicamente-voice'));}}><option value="feminina">{tx(['Feminina','Female','Femenina'])}</option><option value="masculina">{tx(['Masculina','Male','Masculina'])}</option>{preferredVoice.startsWith('device:')&&<option value="device" disabled>{tx(['Voz do dispositivo','Device voice','Voz del dispositivo'])}</option>}</select><button type="button" className="btn ghost sm" onClick={()=>{navigate('#crianca/prancha');}}>{tx(['Mais vozes na prancha','More voices on the board','Más voces en el tablero'])}</button></div>
+          <div><button type="button" className="btn ghost" onClick={()=>{setFontSize(16);setTheme('system');setContrast(false);setReduceMotion(false);setReadingMode(false);}}>{tx(['Restaurar aparência padrão','Reset appearance','Restablecer apariencia'])}</button></div>
+          </div></details></div>
       </header>
 
-      <nav className="tabs" aria-label={t.nav}>
-        <div className="wrap" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={activeTab === 'inicio'}
-            onClick={() => navigateTab('inicio')}
-          >
-            <span className="e">🏠</span>
-            <span className="n-longo">{t.home}</span>
-            <span className="n-curto">{t.home}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={activeTab === 'paginas'}
-            onClick={() => openPage(null)}
-          >
-            <span className="e">🧭</span>
-            <span className="n-longo">{t.pages}</span>
-            <span className="n-curto">{t.pages}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={activeTab === 'aprender'}
-            onClick={() => navigateTab('aprender')}
-          >
-            <span className="e">📚</span>
-            <span className="n-longo">{t.learn}</span>
-            <span className="n-curto">{t.learn}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={activeTab === 'crianca'}
-            onClick={() => navigateTab('crianca')}
-          >
-            <span className="e">🧸</span>
-            <span className="n-longo">{t.child}</span>
-            <span className="n-curto">{t.childShort}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            className="tab"
-            aria-selected={activeTab === 'familia'}
-            onClick={() => navigateTab('familia')}
-          >
-            <span className="e">💛</span>
-            <span className="n-longo">{t.family}</span>
-            <span className="n-curto">{t.familyShort}</span>
-          </button>
-        </div>
-      </nav>
-
-      <main className="wrap">
-        <div className="widget" role="status" style={{marginTop: 12, padding: 12}}>{t.preview}</div>
-        {t.translationNotice && <p className="widget" role="status">{t.translationNotice}</p>}
+      <nav className="tabs" aria-label={t.nav}><div className="wrap">
+        {([['inicio','🏠',t.home,t.home],['paginas','🧭',t.pages,t.pages],['aprender','📚',t.learn,t.learn],['crianca','🧸',t.child,t.childShort],['familia','💛',t.family,t.familyShort]] as const).map(([tab,icon,label,short])=><a key={tab} href={`#${tab}`} className="tab" aria-current={visibleTab===tab?'page':undefined} aria-label={label} onClick={e=>{if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;e.preventDefault();navigateTab(tab);}}><span className="e" aria-hidden="true">{icon}</span><span className="n-longo">{label}</span><span className="n-curto">{short}</span></a>)}
+      </div></nav>
+      <main className="wrap" id="portal-main" tabIndex={-1} ref={mainRef}>
+        <div className="widget preview-notice" style={{marginTop:12,padding:12}}>{t.preview}</div>
+        {t.translationNotice && <p className="widget">{t.translationNotice}</p>}
+        {activeTab!=='inicio' && <nav className="breadcrumbs" aria-label={tx(['Caminho de navegação','Breadcrumb','Ruta de navegación'])}><ol><li><a href="#inicio" onClick={e=>{e.preventDefault();navigateTab('inicio');}}>{t.home}</a></li><li>{activePageId||activeTool||activeFamSec ? <a href={`#${visibleTab}`} onClick={e=>{e.preventDefault();navigateTab(visibleTab);}}>{tabLabels[visibleTab]}</a> : <span aria-current="page">{tabLabels[visibleTab]}</span>}</li>{activePageId&&<li aria-current="page">{tx(pageNames[activePageId])}</li>}{activeTool&&<li aria-current="page">{toolText[activeTool]?tx(toolText[activeTool].title):activeTool}</li>}{activeFamSec&&<li aria-current="page">{familyText[activeFamSec]?tx(familyText[activeFamSec].title):activeFamSec}</li>}</ol></nav>}
+        {activeTab==='aprender' && apTipo==='todos' && <section className="widget favorites" aria-label={tx(['Favoritos','Favorites','Favoritos'])}><h2>{tx(['★ Favoritos','★ Favorites','★ Favoritos'])}</h2>{favorites.length? <ul>{favorites.map(r=>{const target=readingTargetFromRoute(r);const m=target&&resolveReading(target);return m?<li key={r}><button type="button" className="btn ghost sm" lang="pt-BR" onClick={()=>handleOpenRoute(r)}>{m.title}</button><button type="button" className="btn ghost sm" aria-label={`${tx(['Remover favorito','Remove favorite','Quitar favorito'])}: ${m.title}`} onClick={()=>favoriteAction(r)}>✕</button></li>:null;})}</ul>:<p>{tx(['Salve materiais para ler depois neste dispositivo.','Save materials to read later on this device.','Guarda materiales para leer después en este dispositivo.'])}</p>}</section>}
         <div lang="pt-BR">
+        <Suspense fallback={<p data-loading="page" role="status" lang={locale}>{tx(["Carregando…","Loading…","Cargando…"])}</p>}>
         {activeTab === 'inicio' && (
           <HomePage
             config={config}
@@ -387,6 +346,8 @@ export default function App() {
         )}
 
         {activeTab === 'sobre' && <SobrePage config={config} />}
+        </Suspense>
+        {((activeTab==='aprender' && apTipo==='todos') || (activeTab==='familia' && !activeFamSec) || (activeTab==='crianca' && !activeTool) || activeTab==='sobre') && <div lang={locale}><RelatedPages owner={activeTab as 'aprender'|'familia'|'crianca'|'sobre'} onOpen={handleOpenRoute}/>{activeTab==='familia'&&<RelatedPages owner="crianca" onOpen={handleOpenRoute}/>}</div>}
 
         {activeTab === 'admin' && <div className="widget" role="status"><h2>Área administrativa em preparação</h2><p>{PREVIEW_MESSAGE}</p></div>}
         </div>
@@ -403,7 +364,7 @@ export default function App() {
               <button
                 type="button"
                 className="btn light sm"
-                disabled onClick={() => navigateTab('admin')}
+                onClick={() => navigateTab('admin')}
               >
                 🔒 {t.admin}
               </button>
@@ -431,7 +392,8 @@ export default function App() {
           </p>
         </div>
       </footer>
-
+      <button className="back-to-top btn ghost" type="button" onClick={()=>{window.scrollTo({top:0,behavior:'auto'});document.querySelector<HTMLButtonElement>('.brand')?.focus({preventScroll:true});}}>{tx(['↑ Voltar ao topo','↑ Back to top','↑ Volver arriba'])}</button>
+      </div>
       <div lang="pt-BR">
       <ContentModal
         target={modalTarget}
@@ -453,6 +415,7 @@ export default function App() {
           {toastMsg}
         </div>
       ) : null}
+      </PortalPreferences.Provider>
     </ErrorBoundary>
   );
 }

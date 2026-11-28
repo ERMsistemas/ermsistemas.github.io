@@ -1,3 +1,5 @@
+import { familyText } from '../utils/interfaceText';
+import { useText,usePortal } from './PortalPreferences';
 import React, { useMemo, useState } from 'react';
 import { isGoal, parseStoredArray } from '../utils/localStorage';
 import {
@@ -56,6 +58,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
   onOpenAiChat,
   onToast,
 }) => {
+  const tx=useText();const {locale}=usePortal();
   // Minha jornada state
   const [metas, setMetas] = useState<Array<{ id: string; text: string; done: boolean }>>(() => {
     try {
@@ -217,12 +220,12 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
 
   if (!activeSec) {
     return (
-      <section className="page" aria-label="Para a família">
+      <section className="page" lang={locale} aria-label={tx(["Para a família","For families","Para la familia"])}>
         <div className="banner" style={{ background: 'linear-gradient(135deg, var(--pink-l), var(--sun-l))' }}>
           <div className="big">💛</div>
           <div>
-            <h1>Para a família</h1>
-            <p>Apoio, direitos, agenda de atendimentos, trilhas e dúvidas respondidas com carinho.</p>
+            <h1>{tx(["Para a família","For families","Para la familia"])}</h1>
+            <p>{tx(["Apoio, direitos, agenda de atendimentos, trilhas e dúvidas respondidas com carinho.","Support, rights, appointments, learning paths and thoughtful answers.","Apoyo, derechos, citas, rutas de aprendizaje y respuestas cercanas."])}</p>
           </div>
         </div>
 
@@ -236,8 +239,8 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
               onClick={() => onSelectSec(s.id)}
             >
               <span className="ico">{s.e}</span>
-              <h3>{s.t}</h3>
-              <p>{s.d}</p>
+              <h3>{tx(familyText[s.id].title)}</h3>
+              <p>{tx(familyText[s.id].description)}</p>
             </button>
           ))}
         </div>
@@ -285,7 +288,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                 type="text"
                 value={newMeta}
                 onChange={(e) => setNewMeta(e.target.value)}
-                placeholder="Ex.: Testar o timer visual antes de desligar a TV..."
+                aria-label="Nova meta" placeholder="Ex.: Testar o timer visual antes de desligar a TV..."
               />
               <button type="submit" className="btn pink sm">
                 + Meta
@@ -321,7 +324,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                   <button
                     type="button"
                     className="btn ghost sm"
-                    onClick={() => saveMetas(metas.filter((x) => x.id !== m.id))}
+                    aria-label={`Remover meta: ${m.text}`} onClick={() => saveMetas(metas.filter((x) => x.id !== m.id))}
                   >
                     ✕
                   </button>
@@ -707,7 +710,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
             type="search"
             value={glosQuery}
             onChange={(e) => setGlosQuery(e.target.value)}
-            placeholder="Filtrar palavra (ex.: ABA, PEI, ecolalia, meltdown...)"
+            aria-label="Filtrar glossário" placeholder="Filtrar palavra (ex.: ABA, PEI, ecolalia, meltdown...)"
             style={{ marginBottom: 14 }}
           />
           <div className="grid">

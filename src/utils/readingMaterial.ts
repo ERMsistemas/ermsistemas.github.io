@@ -3,7 +3,7 @@ import type { RemoteArtigo, RemoteEstudo, RemoteCartilha } from '../services/pre
 
 export type ReadingKind = 'artigo' | 'estudo' | 'cartilha' | 'artigo-remoto' | 'estudo-remoto' | 'cartilha-remota';
 export type ReadingTarget = { kind: ReadingKind; id: string };
-export type ReadingMaterial = { title: string; emoji: string; areaCor: string; subtitle: string; paragraphs: Array<['p' | 'h' | 'dica', string] | ['ul', string[]]>; markReadId: string | null };
+export type ReadingMaterial = { title: string; emoji: string; areaCor: string; subtitle: string; paragraphs: Array<['p' | 'h' | 'dica', string] | ['ul', string[]]>; markReadId: string | null; route?: string };
 export function resolveReading(target: ReadingTarget, remoteArtigos: RemoteArtigo[] = [], remoteEstudos: RemoteEstudo[] = [], remoteCartilhas: RemoteCartilha[] = []): ReadingMaterial | null {
   let title = '';
   let emoji = '📖';
@@ -76,7 +76,7 @@ export function resolveReading(target: ReadingTarget, remoteArtigos: RemoteArtig
     ];
   }
 
-  return { title, emoji, areaCor, subtitle, paragraphs, markReadId };
+  return { title, emoji, areaCor, subtitle, paragraphs, markReadId, route: `${target.kind}:${target.id}` };
 }
 
 export function readingTargetFromRoute(route: string): ReadingTarget | null {

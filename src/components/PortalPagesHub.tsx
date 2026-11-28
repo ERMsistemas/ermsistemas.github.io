@@ -1,5 +1,8 @@
 import React from 'react';
-import { PLATFORM_PAGES, PageGroup, PortalPageId } from '../data/pagesData';
+import { guidanceTopics, pageNames, pageOwner, ownedPages } from '../utils/guidance';
+import { useText, usePortal } from './PortalPreferences';
+import { messages } from '../utils/locale';
+import { PLATFORM_PAGES, PortalPageId } from '../data/pagesData';
 import {
   AgendamentoRecord,
   IndicadorAlcanceRecord,
@@ -42,21 +45,6 @@ interface PortalPagesHubProps {
   onRecordInteraction: (pageId: PortalPageId) => void;
 }
 
-const GROUP_TITLES: Record<PageGroup, { titulo: string; desc: string }> = {
-  eixos: {
-    titulo: 'Eixos temáticos e orientação clínica',
-    desc: 'Desenvolvimento infantil, neurodiversidade, saúde emocional, parentalidade e escola.',
-  },
-  acervo: {
-    titulo: 'Acervo, formação e rede de apoio',
-    desc: 'Biblioteca digital, cursos e oficinas, exercícios práticos, instituições e dúvidas.',
-  },
-  gestao: {
-    titulo: 'Espaço das famílias, gestão e indicadores',
-    desc: 'Orientações individualizadas, administração do portal e alcance educacional.',
-  },
-};
-
 export const PortalPagesHub: React.FC<PortalPagesHubProps> = ({
   activePageId,
   onSelectPage,
@@ -80,51 +68,11 @@ export const PortalPagesHub: React.FC<PortalPagesHubProps> = ({
   onToast,
   onRecordInteraction,
 }) => {
-  if (!activePageId) {
-    return (
-      <section className="page" aria-label="Páginas da plataforma">
-        <div
-          className="banner"
-          style={{ background: 'linear-gradient(135deg, var(--sky-l), var(--mint-l))' }}
-        >
-          <div className="big">🧭</div>
-          <div>
-            <h1>Páginas da plataforma</h1>
-            <p>
-              Todos os 15 núcleos de conteúdo, formação, apoio familiar, gestão e indicadores educacionais em um só lugar.
-            </p>
-          </div>
-        </div>
-
-        {(['eixos', 'acervo', 'gestao'] as PageGroup[]).map((groupKey) => {
-          const groupPages = PLATFORM_PAGES.filter((p) => p.grupo === groupKey);
-          return (
-            <div key={groupKey} className="secao">
-              <h2>{GROUP_TITLES[groupKey].titulo}</h2>
-              <p className="sub">{GROUP_TITLES[groupKey].desc}</p>
-              <div className="pages-dir-grid">
-                {groupPages.map((pg) => (
-                  <button
-                    key={pg.id}
-                    type="button"
-                    className="card"
-                    onClick={() => onSelectPage(pg.id)}
-                  >
-                    <span className="ico" style={{ background: `var(--${pg.cor}-l)` }}>
-                      {pg.e}
-                    </span>
-                    <h3>{pg.titulo}</h3>
-                    <p style={{ fontWeight: 700, color: 'var(--ink)' }}>{pg.subtitulo}</p>
-                    <p>{pg.grupo === 'gestao' ? 'Em preparação: depende de backend seguro.' : pg.resumo}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          );
-        })}
-      </section>
-    );
-  }
+  const t=useText(); const {locale}=usePortal(); const shell=messages[locale];
+  if (!activePageId) return <section className="page guidance" lang={locale} aria-label={shell.pages}>
+    <div className="banner" style={{background:'var(--lav-l)'}}><span className="big" aria-hidden="true">🧭</span><div><h1>{t(['O que vamos entender hoje?','What shall we understand today?','¿Qué vamos a entender hoy?'])}</h1><p>{t(['Encontre orientações para cada etapa do desenvolvimento.','Find guidance for every stage of development.','Encuentra orientaciones para cada etapa del desarrollo.'])}</p></div></div>
+    <div className="guidance-grid">{guidanceTopics.map(topic=><article className="card guidance-card" key={topic.id} style={{background:`var(--${topic.color}-l)`}}><span className="ico" aria-hidden="true">{topic.icon}</span><h2>{t(topic.title)}</h2><p>{t(topic.desc)}</p><div className="btns">{topic.links.map(link=><button type="button" className="btn ghost sm" key={link.route} onClick={()=>onOpenRoute(link.route)} aria-label={`${t(topic.title)}: ${t(link.label)}`}>{t(link.label)} →</button>)}</div></article>)}</div>
+  </section>;
 
   const currentPage = PLATFORM_PAGES.find((p) => p.id === activePageId) || PLATFORM_PAGES[0];
   const isThematic = currentPage.grupo === 'eixos';
@@ -133,8 +81,8 @@ export const PortalPagesHub: React.FC<PortalPagesHubProps> = ({
   return (
     <section className="page" aria-label={currentPage.titulo}>
       <div className="voltar-bar">
-        <button type="button" className="btn sm" onClick={() => onSelectPage(null)}>
-          ← Todas as 15 páginas
+        <button type="button" className="btn sm" onClick={() => pageOwner(currentPage.id) === 'paginas' ? onSelectPage(null) : onOpenRoute(`tab:${pageOwner(currentPage.id)}`)}>
+          {t(["← Voltar à seção","← Back to section","← Volver a la sección"])}
         </button>
         <div className="meta-inline" style={{ marginTop: 0, paddingTop: 0 }}>
           <span>{currentPage.e} {currentPage.titulo}</span>
@@ -144,8 +92,8 @@ export const PortalPagesHub: React.FC<PortalPagesHubProps> = ({
       </div>
 
       {/* Navegação rápida entre as 15 páginas */}
-      <div className="pages-nav" aria-label="Atalho entre páginas">
-        {PLATFORM_PAGES.map((pg) => (
+      <div className="pages-nav" aria-label={t(["Atalhos da seção","Section shortcuts","Atajos de la sección"])}>
+        {ownedPages(pageOwner(currentPage.id)).map((pg) => (
           <button
             key={pg.id}
             type="button"
@@ -153,7 +101,7 @@ export const PortalPagesHub: React.FC<PortalPagesHubProps> = ({
             aria-pressed={pg.id === currentPage.id}
             onClick={() => onSelectPage(pg.id)}
           >
-            {pg.e} {pg.titulo}
+            {pg.e} {t(pageNames[pg.id])}
           </button>
         ))}
       </div>
@@ -162,13 +110,13 @@ export const PortalPagesHub: React.FC<PortalPagesHubProps> = ({
         <div
           className="banner"
           style={{
-            background: `linear-gradient(135deg, var(--${currentPage.cor}-l), #fff)`,
+            background: `linear-gradient(135deg, var(--${currentPage.cor}-l), var(--card))`,
             marginBottom: 18,
           }}
         >
           <div className="big">{currentPage.e}</div>
           <div>
-            <h1>{currentPage.titulo}</h1>
+            <h1 lang={locale}>{t(pageNames[currentPage.id])}</h1>
             <p>{currentPage.subtitulo} — {currentPage.resumo}</p>
           </div>
         </div>

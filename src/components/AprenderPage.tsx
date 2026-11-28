@@ -1,3 +1,5 @@
+import { filterText } from '../utils/interfaceText';
+import { useText,usePortal } from './PortalPreferences';
 import React, { useState } from 'react';
 import { resolveReading } from '../utils/readingMaterial';
 import { ReadingActions } from './ReadingActions';
@@ -56,10 +58,11 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
   onOpenModalItem,
   onOpenTool,
 }) => {
+  const tx=useText(); const {locale}=usePortal();
   const [idadeSel, setIdadeSel] = useState(MARCOS[0].id);
 
   const areaObj = AREAS[tema as keyof typeof AREAS];
-  const nomeTema = TEMAS_AP.find((x) => x[0] === tema)?.[1] || 'Todos';
+  const nomeTema = tx(filterText[tema] || filterText.todos);
 
   const items = [
     ...remoteArtigos.map((r) => ({
@@ -167,18 +170,18 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
       >
         <span className="big">📚</span>
         <div>
-          <h1>Aprender</h1>
+          <h1 lang={locale}>{tx(["Aprender","Learn","Aprender"])}</h1>
           <p>
             {tema === 'todos'
-              ? 'Artigos, estudos, documentos, vídeos e cartilhas num lugar só. Use os filtros para achar o que procura.'
+              ? tx(['Artigos, estudos, documentos, vídeos e cartilhas num lugar só. Use os filtros para achar o que procura.','Articles, studies, documents, videos and guides in one place. Use filters to find what you need.','Artículos, estudios, documentos, vídeos y guías en un solo lugar. Usa los filtros para encontrar lo que buscas.'])
               : `${nomeTema}${areaObj ? ' — ' + areaObj.desc : ''}`}
           </p>
         </div>
       </div>
 
       <div className="filtros">
-        <p className="rot">Tema</p>
-        <div className="chips" role="group" aria-label="Filtrar por tema">
+        <p className="rot" lang={locale}>{tx(["Tema","Topic","Tema"])}</p>
+        <div className="chips" lang={locale} role="group" aria-label={tx(["Filtrar por tema","Filter by topic","Filtrar por tema"])}>
           {TEMAS_AP.map(([k, label]) => (
             <button
               key={k}
@@ -187,13 +190,13 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
               aria-pressed={k === tema}
               onClick={() => onChangeTema(k)}
             >
-              {label}
+              {tx(filterText[k])}
             </button>
           ))}
         </div>
 
-        <p className="rot">Tipo</p>
-        <div className="chips" role="group" aria-label="Filtrar por tipo">
+        <p className="rot" lang={locale}>{tx(["Tipo","Type","Tipo"])}</p>
+        <div className="chips" lang={locale} role="group" aria-label={tx(["Filtrar por tipo","Filter by type","Filtrar por tipo"])}>
           {TIPOS_AP.map(([k, label]) => (
             <button
               key={k}
@@ -202,7 +205,7 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
               aria-pressed={k === tipo}
               onClick={() => onChangeTipo(k)}
             >
-              {label}
+              {tx(filterText[k])}
             </button>
           ))}
         </div>

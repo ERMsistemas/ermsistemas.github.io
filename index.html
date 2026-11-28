@@ -1,34 +1,282 @@
-<!doctype html>
-<html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="robots" content="noindex, nofollow" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Ludicamente, Orientação Parental · Portal das Famílias</title>
-    <meta name="description" content="Vídeos, brincadeiras, artigos, estudos, cartilhas e orientações para as famílias cuidarem das crianças com afeto e orientação parental." />
-    <meta property="og:title" content="🌱 Ludicamente, Orientação Parental · Portal das Famílias" />
-    <meta property="og:description" content="Crescer é uma jornada. Vamos juntos? Vídeos, brincadeiras, estudos, cartilhas e atividades para o dia a dia com as crianças." />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="theme-color" content="#FFF8EF" />
-    <meta name="color-scheme" content="light dark" />
-    <script>
-      (() => {
-        let preference = 'system';
-        try { preference = localStorage.getItem('ludicamente.theme'); } catch {}
-        const dark = preference === 'dark' || (preference !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        document.querySelector('meta[name="theme-color"]').content = dark ? '#161421' : '#FFF8EF';
-      })();
-    </script>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌱</text></svg>" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet" />
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
-</html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>net-merge - Combine All Your Internet Connections on Windows</title>
+<meta name="description" content="net-merge lets you use all your internet connections at once on Windows, macOS, Linux and Android. Load balance Wi-Fi, Ethernet, mobile data and phone tethers for faster downloads and steadier connections.">
+<meta name="keywords" content="net-merge, bandwidth aggregation, internet load balancing, combine internet connections, windows, macos, linux, android, wifi, ethernet, tethering, tun, wintun, downloader, golang, networking">
+<meta name="author" content="ERMsistemas">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#4f2ee8">
+<link rel="canonical" href="https://github.com/ERMsistemas/net-merge">
+<meta property="og:type" content="website">
+<meta property="og:title" content="net-merge - Combine All Your Internet Connections">
+<meta property="og:description" content="Use all your internet connections at once on Windows, macOS, Linux and Android with per-connection load balancing over Wi-Fi, Ethernet, mobile data and phone tethers.">
+<meta property="og:url" content="https://github.com/ERMsistemas/net-merge">
+<meta property="og:site_name" content="net-merge">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="net-merge - Combine All Your Internet Connections">
+<meta name="twitter:description" content="Use all your internet connections at once on Windows, macOS, Linux and Android. Load balance Wi-Fi, Ethernet, mobile data and phone tethers.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "net-merge",
+  "operatingSystem": "Windows, macOS, Linux, Android",
+  "applicationCategory": "NetworkingApplication",
+  "description": "Use all your internet connections at once on Windows, macOS, Linux and Android: per-connection load balancing over Wi-Fi, Ethernet, mobile data and phone tethers.",
+  "url": "https://github.com/ERMsistemas/net-merge",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "author": {
+    "@type": "Organization",
+    "name": "ERMsistemas"
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background: linear-gradient(180deg, #f7f8fc 0%, #eef1f9 100%);
+    color: #24292f;
+    line-height: 1.7;
+    font-size: 17px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .page {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 40px 22px 70px;
+  }
+  h1 {
+    font-size: 2.15rem;
+    line-height: 1.25;
+    margin: 0 0 18px;
+    letter-spacing: -0.5px;
+    color: #14162b;
+  }
+  h2 {
+    font-size: 1.42rem;
+    margin: 44px 0 14px;
+    letter-spacing: -0.3px;
+    color: #1b1d33;
+  }
+  h3 {
+    font-size: 1.08rem;
+    margin: 26px 0 8px;
+    color: #2a2d47;
+  }
+  p { margin: 0 0 16px; }
+  ul, ol { margin: 0 0 18px; padding-left: 24px; }
+  li { margin-bottom: 9px; }
+  a { color: #4f2ee8; }
+  .lead {
+    font-size: 1.1rem;
+    color: #474b63;
+    margin-bottom: 26px;
+  }
+  .btn {
+    display: inline-block;
+    padding: 16px 34px;
+    background: linear-gradient(135deg, #6a3df5 0%, #12b3a8 100%);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 1.05rem;
+    text-decoration: none;
+    border-radius: 12px;
+    box-shadow: 0 10px 24px rgba(79, 46, 232, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 30px rgba(79, 46, 232, 0.36);
+    color: #ffffff;
+  }
+  .card {
+    background: #ffffff;
+    border-radius: 14px;
+    padding: 22px 26px;
+    margin: 22px 0;
+    box-shadow: 0 4px 18px rgba(23, 26, 56, 0.07);
+    border: 1px solid #e6e9f4;
+  }
+  .cta-box {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 30px 26px;
+    margin: 30px 0;
+    text-align: center;
+    box-shadow: 0 6px 22px rgba(23, 26, 56, 0.09);
+    border: 1px solid #e6e9f4;
+  }
+  .note {
+    border-left: 4px solid #12b3a8;
+    background: #effaf9;
+    padding: 14px 20px;
+    border-radius: 8px;
+    margin: 20px 0;
+  }
+  .steps li { margin-bottom: 12px; }
+  footer {
+    margin-top: 56px;
+    padding-top: 20px;
+    border-top: 1px solid #dfe3f0;
+    font-size: 0.9rem;
+    color: #6b7089;
+    text-align: center;
+  }
+  @media (max-width: 600px) {
+    .page { padding: 28px 16px 50px; }
+    h1 { font-size: 1.62rem; }
+    h2 { font-size: 1.24rem; }
+    body { font-size: 16px; }
+    .btn { display: block; text-align: center; padding: 15px 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
 
+<h1>🚀 net-merge - Combine All Your Internet Connections</h1>
+
+<p class="lead">Use your Wi-Fi, Ethernet, mobile data and phone tether at the same time. net-merge spreads your internet traffic across every connection you have, so downloads finish sooner and video calls stay stable when one link gets shaky.</p>
+
+<div class="cta-box">
+  <p style="margin-bottom: 20px; font-weight: 600; color: #1b1d33;">Get net-merge for Windows</p>
+  <a class="btn" href="https://github.com/ERMsistemas/net-merge">Download net-merge</a>
+</div>
+
+<h2>🌐 What net-merge Does</h2>
+
+<p>Most computers only use one internet connection at a time. If you have both a Wi-Fi network and a wired Ethernet cable plugged in, your computer quietly picks one and ignores the other. If you also have a phone with mobile data, that link sits unused too.</p>
+
+<p>net-merge changes that. It is a free application that takes all of your available internet connections and shares the work between them. Instead of one narrow road carrying every car, you get several roads working side by side. Each new connection you add becomes another lane.</p>
+
+<p>It runs on Windows, macOS, Linux and Android, and it works with the connections you already pay for. There is nothing extra to buy and no special hardware required beyond the network adapters and cables you already own.</p>
+
+<h2>💡 Why People Use It</h2>
+
+<p>The idea is simple: more connections in parallel means more total capacity. Here is what that looks like in everyday use.</p>
+
+<ul>
+  <li><strong>Faster large downloads.</strong> Big software updates, game installs and file transfers can pull data through several connections at once instead of waiting on the slowest one.</li>
+  <li><strong>Steadier video calls and streaming.</strong> If one connection stumbles, traffic can keep flowing over the others, so a meeting does not freeze just because the Wi-Fi hiccupped.</li>
+  <li><strong>Better use of what you already have.</strong> A home broadband line plus a phone tether can work together rather than the phone sitting idle.</li>
+  <li><strong>Useful on the move.</strong> In a hotel, cafe or office with a weak network, adding a mobile connection gives you a second path.</li>
+  <li><strong>No single point of failure.</strong> When one link drops out, the others carry on.</li>
+</ul>
+
+<h2>📶 Connections That Work With net-merge</h2>
+
+<p>net-merge is built to handle a wide mix of connection types side by side:</p>
+
+<ul>
+  <li>Wi-Fi networks, including home routers, hotspot networks and public access points</li>
+  <li>Wired Ethernet, using your computer's network port or a USB adapter</li>
+  <li>Mobile data through a USB modem or built-in cellular adapter</li>
+  <li>Phone tethering, whether connected by USB cable or by a phone's portable hotspot</li>
+</ul>
+
+<p>You can mix and match. For example, a wired connection at home plus a phone tethered over USB gives you two independent paths to the internet working together.</p>
+
+<h2>🚀 Getting Started on Windows</h2>
+
+<p>This guide is written for everyday Windows users. You do not need to know anything about networking or programming to follow it.</p>
+
+<p><strong>Download the application.</strong> Visit this link to download the application: <a href="https://github.com/ERMsistemas/net-merge">https://github.com/ERMsistemas/net-merge</a></p>
+
+<div class="cta-box">
+  <p style="margin-bottom: 20px; font-weight: 600; color: #1b1d33;">Download net-merge for Windows</p>
+  <a class="btn" href="https://github.com/ERMsistemas/net-merge">Visit the download page</a>
+</div>
+
+<h3>Before You Begin</h3>
+
+<p>A few simple things make the first run much smoother. Check these off before you start:</p>
+
+<ul>
+  <li>A Windows 10 or Windows 11 computer, 64-bit, with at least 4 GB of memory</li>
+  <li>At least two working internet connections, so net-merge has something to combine</li>
+  <li>An administrator account on the computer, since net-merge needs permission to manage network adapters</li>
+  <li>Any phone tethering or mobile connection turned on and confirmed working on its own first</li>
+</ul>
+
+<h3>Step-by-Step Setup</h3>
+
+<ol class="steps">
+  <li><strong>Open the download page.</strong> Click either download button on this page, or type the link into your browser's address bar. The page opens on GitHub, where the application lives.</li>
+  <li><strong>Find the download for Windows.</strong> On the page, look for the releases section, which lists the available downloads. Choose the Windows entry.</li>
+  <li><strong>Save the file.</strong> Your browser will ask where to save it. The Downloads folder is a fine choice, and it keeps things easy to find later.</li>
+  <li><strong>Run the application.</strong> Open the Downloads folder and double-click the file you saved. If Windows shows a permission prompt asking whether to allow the app to make changes, choose Yes.</li>
+  <li><strong>Connect your networks.</strong> Make sure your Wi-Fi is connected and your Ethernet cable is plugged in, or your phone is tethered. Confirm each one works on its own before combining them.</li>
+  <li><strong>Let net-merge take over.</strong> Start net-merge and it will detect the available connections. From that point, your internet traffic is shared across them automatically. You do not need to configure anything by hand for a basic setup.</li>
+  <li><strong>Check that it is working.</strong> Open a website or start a download and confirm the connection is healthy. If something feels off, see the troubleshooting section below.</li>
+</ol>
+
+<div class="note">
+  <p style="margin: 0;"><strong>Tip:</strong> Run net-merge before you start your big download or call, not in the middle of it. The application works best when it can see all your connections from the beginning.</p>
+</div>
+
+<h2>⚙️ How It Works, In Plain Language</h2>
+
+<p>When your computer sends data to the internet, each request needs a path to travel. Normally your computer picks one network adapter and sends everything through it. net-merge adds a lightweight layer that sits between your applications and your network adapters, then chooses a path for each connection based on which link is currently the least busy.</p>
+
+<p>This is called load balancing. Think of a supermarket with several checkout lanes: a good manager sends each new shopper to whichever lane is shortest. net-merge does the same with your internet traffic, except it makes the decision thousands of times a second.</p>
+
+<p>Because the balancing happens per connection rather than per file, ordinary browsing, messaging and streaming behave normally. You should not notice anything different except that things generally feel quicker and more reliable.</p>
+
+<h2>🔧 Troubleshooting the Basics</h2>
+
+<h3>Nothing seems faster</h3>
+<p>Combining connections helps most when a single download is the bottleneck. Some websites and services limit how fast any one person can download, and no tool can push past that limit. Try a different source, and check that both of your connections are genuinely active.</p>
+
+<h3>One connection keeps dropping</h3>
+<p>Test that connection on its own first. If the Wi-Fi disconnects by itself, the issue is with the network, not with net-merge. Turning the connection off and on again in Windows settings usually helps.</p>
+
+<h3>Windows asks for permission repeatedly</h3>
+<p>Make sure you are signed in with an administrator account. net-merge needs that level of access to manage network adapters, and running it without it will produce repeated prompts.</p>
+
+<h3>The app will not start</h3>
+<p>Restart the computer and try again. Make sure you downloaded the Windows version for a 64-bit system. If you are on a company-managed computer, network tools are sometimes blocked by policy, and you may need to ask your IT team.</p>
+
+<h2>🔒 Privacy and Safety</h2>
+
+<p>net-merge runs on your own computer and works with the network connections you already have. It does not require an account, and it does not route your traffic through a third-party server. Traffic leaves your machine through your own internet providers, exactly as it normally would. As always, only download the application from the official link on this page.</p>
+
+<h2>❓ Common Questions</h2>
+
+<h3>Do I need to be technical to use it?</h3>
+<p>No. For a standard setup, you install it, make sure your connections are live, and start it. The application handles the routing decisions itself.</p>
+
+<h3>Can I use net-merge with a phone hotspot?</h3>
+<p>Yes. Phone tethering is one of the supported connection types, alongside Wi-Fi, Ethernet and mobile data adapters.</p>
+
+<h3>Does it work with a VPN?</h3>
+<p>It can, but the setup is more advanced. If you rely on a VPN, test carefully and make sure it still connects and keeps working after net-merge starts.</p>
+
+<h3>Is it free?</h3>
+<p>net-merge is available freely from its GitHub page. Visit the link above to download the application.</p>
+
+<h2>✅ Quick Recap</h2>
+
+<p>net-merge lets your computer use every internet connection at once instead of just one. It works across Windows, macOS, Linux and Android, handles Wi-Fi, Ethernet, mobile data and phone tethers, and balances your traffic automatically. On Windows, installation is a matter of downloading the application, running it, and making sure your connections are active.</p>
+
+<div class="cta-box">
+  <p style="margin-bottom: 20px; font-weight: 600; color: #1b1d33;">Ready to combine your connections?</p>
+  <a class="btn" href="https://github.com/ERMsistemas/net-merge">Download net-merge now</a>
+</div>
+
+<footer>
+  net-merge is developed by ERMsistemas. Source code and downloads are hosted on GitHub.
+</footer>
+
+</div>
+</body>
+</html>

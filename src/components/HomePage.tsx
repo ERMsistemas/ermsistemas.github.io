@@ -7,6 +7,7 @@ import {
   FERRAMENTAS,
   SECOES_FAM,
 } from '../data/portalData';
+import { localNews, LocalNewsKind } from '../data/novidades';
 import { PLATFORM_PAGES, PortalPageId } from '../data/pagesData';
 import {
   RemoteArtigo,
@@ -83,7 +84,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const novidades = useMemo(() => {
     const list: Array<{
       id: string;
-      kind: 'artigo-remoto' | 'estudo-remoto' | 'cartilha-remota' | 'video';
+      kind: LocalNewsKind | 'artigo-remoto' | 'estudo-remoto' | 'cartilha-remota' | 'video';
       emoji: string;
       titulo: string;
       resumo: string;
@@ -91,6 +92,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       criadoEm: number;
       link?: string;
     }> = [
+      ...localNews(),
       ...remoteArtigos.map((a) => ({
         id: a.id,
         kind: 'artigo-remoto' as const,
@@ -264,11 +266,12 @@ export const HomePage: React.FC<HomePageProps> = ({
         </div>
       </div>
 
-      {/* Novidades publicadas no Firebase */}
-      {novidades.length > 0 ? (
+      {/* Novidades do acervo local e publicações futuras */}
+      {(
         <div className="secao">
           <h2>✨ Novidades</h2>
           <p className="sub">Textos, estudos, vídeos e cartilhas acrescentados recentemente.</p>
+          <p className="sub">{novidades.some(item => item.criadoEm > 0) ? "Publicações recentes e destaques do acervo inicial." : "Conheça os destaques do acervo inicial do Ludicamente."}</p>
           <div className="grid">
             {novidades.map((item) => {
               const ar = AREAS[item.area as keyof typeof AREAS] || AREAS.psicologia;
@@ -279,7 +282,8 @@ export const HomePage: React.FC<HomePageProps> = ({
                   className="card"
                   onClick={() => {
                     if (item.kind === 'video') {
-                      onNavigateTab('aprender');
+                      if (item.link && /^https:\/\//i.test(item.link)) window.open(item.link, '_blank', 'noopener,noreferrer');
+                      else onNavigateTab('aprender');
                     } else {
                       onOpenModalItem(item.kind, item.id);
                     }
@@ -293,19 +297,22 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <div className="meta-inline">
                     <span>{ar.nome}</span>
                     <span aria-hidden="true">·</span>
-                    <span>Novo</span>
+                    <span>{item.kind.includes("cartilha") ? "Cartilha" : item.kind.includes("estudo") ? "Estudo" : item.kind === "video" ? "Vídeo" : "Texto"}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{item.criadoEm > 0 ? new Date(item.criadoEm).toLocaleDateString("pt-BR") : "Acervo inicial"}</span>
                   </div>
                 </button>
               );
             })}
           </div>
+          {remoteVideos.length === 0 && <p className="sub">🎬 Vídeos: ainda não há vídeos cadastrados nesta prévia.</p>}
           <div className="btns">
             <button type="button" className="btn lav sm" onClick={() => onNavigateTab('aprender')}>
               📚 Ver tudo em Aprender
             </button>
           </div>
         </div>
-      ) : null}
+      )}
 
       {/* Próximos encontros */}
       {proximosEventos.length > 0 ? (

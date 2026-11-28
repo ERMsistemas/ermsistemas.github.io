@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { availablePortugueseVoices, boardClip, BoardVoice, BOARD_VOICE_KEY, parseBoardVoice } from '../utils/pranchaVoices';
 import { isRoutineStep, parseStoredArray } from '../utils/localStorage';
 import {
   ALFABETO,
@@ -92,6 +93,57 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   const [pranchaCat, setPranchaCat] = useState(PRANCHA[0].id);
   const [lastSpoken, setLastSpoken] = useState('');
   const [fullscreenPrancha, setFullscreenPrancha] = useState(false);
+  const [boardVoice, setBoardVoice] = useState<BoardVoice>(() => {
+    try { return parseBoardVoice(localStorage.getItem(BOARD_VOICE_KEY)); } catch { return 'feminina'; }
+  });
+  const [deviceVoices, setDeviceVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [boardStatus, setBoardStatus] = useState('');
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const playbackId = useRef(0);
+  const stopBoard = () => {
+    playbackId.current++;
+    if (audioRef.current) { audioRef.current.pause(); audioRef.current = null; }
+    if (speechRef.current && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+    speechRef.current = null;
+  };
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const synth = window.speechSynthesis;
+    const refresh = () => setDeviceVoices(availablePortugueseVoices(synth.getVoices()));
+    refresh(); synth.addEventListener('voiceschanged', refresh);
+    return () => synth.removeEventListener('voiceschanged', refresh);
+  }, []);
+  useEffect(() => {
+    if (activeTool !== 'prancha') { setFullscreenPrancha(false); setBoardStatus(''); }
+    return () => stopBoard();
+  }, [activeTool]);
+  const selectBoardVoice = (voice: BoardVoice) => {
+    stopBoard(); setBoardVoice(voice); setBoardStatus('');
+    try { localStorage.setItem(BOARD_VOICE_KEY, voice); } catch { /* storage optional */ }
+  };
+  const playBoard = (phrase: string) => {
+    stopBoard(); const ticket = playbackId.current;
+    setLastSpoken(phrase); setBoardStatus('Reproduzindo…');
+    const status = (message: string) => { if (ticket === playbackId.current) setBoardStatus(message); };
+    const selected = boardVoice.startsWith('device:') ? deviceVoices.find(v => `device:${v.voiceURI}` === boardVoice) : undefined;
+    const playLocal = (voice: 'feminina' | 'masculina') => {
+      const clip = boardClip(voice, phrase);
+      if (!clip) { status('Áudio indisponível para esta frase.'); return; }
+      const audio = new Audio(clip); audioRef.current = audio;
+      audio.onended = () => status(''); audio.onerror = () => status('Não foi possível reproduzir o áudio.');
+      audio.play().catch(() => status('Não foi possível reproduzir o áudio. Toque novamente.'));
+    };
+    if (selected && 'speechSynthesis' in window) {
+      const u = new SpeechSynthesisUtterance(phrase); u.voice = selected; u.lang = selected.lang; u.rate = 0.95;
+      speechRef.current = u; u.onend = () => status('');
+      u.onerror = () => { if (ticket === playbackId.current) { status('Voz do dispositivo indisponível. Usando voz feminina local.'); playLocal('feminina'); } };
+      try { window.speechSynthesis.speak(u); } catch { playLocal('feminina'); }
+    } else {
+      playLocal(boardVoice === 'masculina' ? 'masculina' : 'feminina');
+    }
+  };
+
 
   // Timer visual
   const [timerTotal, setTimerTotal] = useState(300);
@@ -677,6 +729,24 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
             </button>
           </div>
 
+          <div style={{ margin: '14px 0', display: 'grid', gap: 8, justifyItems: 'center' }}>
+            <b id="board-voice-label">Voz da prancha</b>
+            <div className="chips" role="group" aria-labelledby="board-voice-label" style={{ justifyContent: 'center' }}>
+              <button type="button" className="chip" aria-pressed={boardVoice === 'feminina'} onClick={() => selectBoardVoice('feminina')}>👩 Feminina</button>
+              <button type="button" className="chip" aria-pressed={boardVoice === 'masculina'} onClick={() => selectBoardVoice('masculina')}>👨 Masculina</button>
+            </div>
+            <label htmlFor="board-device-voice">Outras vozes em português</label>
+            <select id="board-device-voice" value={deviceVoices.some(v => `device:${v.voiceURI}` === boardVoice) ? boardVoice : ''} onChange={e => selectBoardVoice(e.target.value ? parseBoardVoice(e.target.value) : 'feminina')} style={{maxWidth: '100%', minWidth: 0, padding: '9px 12px', border: '1px solid #d8d5e1', borderRadius: 12, background: '#fff', color: 'var(--ink)'}}>
+              <option value="">{deviceVoices.length ? 'Escolher voz do dispositivo' : 'Nenhuma outra voz disponível'}</option>
+              {deviceVoices.map(v => <option key={v.voiceURI} value={`device:${v.voiceURI}`}>{v.name} ({v.lang}){v.localService ? '' : ' · serviço online'}</option>)}
+            </select>
+            <p className="sub" style={{margin: 0, textAlign: 'center'}}>Feminina e masculina são vozes sintetizadas em português brasileiro, disponíveis sem serviço externo. Outras vozes dependem do dispositivo; algumas podem usar a internet.</p>
+            <div className="btns" style={{justifyContent: 'center', marginTop: 0}}>
+              <button type="button" className="btn ghost sm" onClick={() => playBoard('Quero água')}>🔊 Testar voz</button>
+              <button type="button" className="btn ghost sm" onClick={() => { stopBoard(); setBoardStatus(''); }}>⏹ Parar áudio</button>
+            </div>
+            <span role="status" aria-live="polite">{boardStatus}</span>
+          </div>
           <div className="chips" style={{ margin: '14px 0' }}>
             {PRANCHA.map((cat) => (
               <button
@@ -693,7 +763,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
 
           {lastSpoken ? (
             <div className="dica" style={{ marginTop: 0 }}>
-              🔊 Falando: &quot;{lastSpoken}&quot;
+              🔊 Última frase: &quot;{lastSpoken}&quot;
             </div>
           ) : null}
 
@@ -710,8 +780,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     borderColor: `var(--${cat.cor})`,
                   }}
                   onClick={() => {
-                    setLastSpoken(fala);
-                    speakPt(fala);
+                    playBoard(fala);
                   }}
                 >
                   <span className="pe">{em}</span>
@@ -720,6 +789,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
               );
             })}
           </div>
+          <p className="dica" style={{marginTop: 14}}>💛 Para as famílias: a prancha ajuda a criança a expressar necessidades, sentimentos e escolhas. Modelem o uso apontando o cartão e dizendo a frase, respeitem o tempo da criança e valorizem suas tentativas de comunicação.</p>
         </div>
       )}
 

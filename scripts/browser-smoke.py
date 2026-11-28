@@ -45,6 +45,12 @@ with tempfile.TemporaryDirectory() as temp:
                 for item in family:
                     go('#familia/'+item)
                     if item in blocked_family: expect(page.get_by_role('heading',name='Recurso em preparação',exact=True)).to_be_visible()
+                go('#inicio');expect(page.get_by_role('heading',name='✨ Novidades')).to_be_visible()
+                go('#crianca/prancha');expect(page.get_by_role('button',name='👩 Feminina')).to_be_visible();expect(page.get_by_role('button',name='👨 Masculina')).to_be_visible()
+                page.get_by_role('button',name='👨 Masculina').click();expect(page.get_by_role('button',name='👨 Masculina')).to_have_attribute('aria-pressed','true')
+                page.reload();expect(page.get_by_role('button',name='👨 Masculina')).to_have_attribute('aria-pressed','true')
+                expect(page.get_by_label('Outras vozes em português')).to_be_visible()
+                # Actual playback uses the user's audio device; inspect both clips in unit tests.
                 go('#inicio');page.get_by_role('tab',name='Páginas').click();expect(page).to_have_url(base+'#paginas')
                 page.go_back();expect(page).to_have_url(base+'#inicio');page.go_forward();expect(page).to_have_url(base+'#paginas')
                 page.get_by_role('button',name='Buscar no portal',exact=True).click();expect(page.get_by_role('dialog')).to_be_visible()

@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { readingTargetFromRoute, resolveReading } from '../../utils/readingMaterial';
+import { ReadingActions } from '../ReadingActions';
 import { isString, parseStoredArray } from '../../utils/localStorage';
 import {
   ATIVIDADES_PRATICAS,
@@ -199,6 +201,8 @@ export const LibrarySupportPages: React.FC<LibrarySupportPagesProps> = ({
           ) : (
             filteredLibrary.map((item) => {
               const ar = AREAS[item.area] || AREAS.psicologia;
+              const target = item.route ? readingTargetFromRoute(item.route) : null;
+              const material = target ? resolveReading(target, remoteArtigos, remoteEstudos, remoteCartilhas) : null;
               return (
                 <div key={`${item.kind}-${item.id}`} className="card" style={{ background: '#fff' }}>
                   <div className="meta-inline" style={{ marginTop: 0, paddingTop: 0 }}>
@@ -210,8 +214,10 @@ export const LibrarySupportPages: React.FC<LibrarySupportPagesProps> = ({
                   {item.autor ? <p style={{ fontWeight: 700, color: 'var(--ink)' }}>{item.autor}</p> : null}
                   <p>{item.resumo}</p>
                   {item.porQueLer ? <p className="nota">{item.porQueLer}</p> : null}
-                  <div className="btns" style={{ marginTop: 'auto', paddingTop: 8 }}>
-                    {item.route ? (
+                  <div className={material ? undefined : "btns"} style={{ marginTop: 'auto', paddingTop: material ? 0 : 8 }}>
+                    {material && item.route ? (
+                      <ReadingActions material={material} onOpen={() => onOpenRoute(item.route!)} />
+                    ) : item.route ? (
                       <button
                         type="button"
                         className="btn sky sm"

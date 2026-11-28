@@ -1,4 +1,4 @@
-# Ludicamente – Orientação Parental | V0.4.2
+# Ludicamente – Orientação Parental | V0.4.3
 
 **Prévia técnica de desenvolvimento, não homologada para produção.** Base: ZIP V0.0, preservado separadamente. Referência de desenvolvimento: Relatório Mestre RM 1.0 e Kanban Ludicamente. A identidade visual definitiva e as funcionalidades faltantes serão implementadas nas próximas versões.
 
@@ -55,3 +55,6 @@ Os cinco PDFs originais permanecem no cofre privado até a integração e revis�
 
 ## V0.4.2
 Novidades com seis destaques do acervo inicial e suporte a publicações datadas futuras; nenhum vídeo inventado. Prancha com 28 frases em duas vozes sintetizadas pt-BR (eSpeak, variantes f3/m3, MP3 incorporado) e seleção de vozes portuguesas oferecidas pelo dispositivo; preferência local. As duas vozes embutidas não são gravações humanas. Testes de navegação e build permanecem obrigatórios.
+
+## V0.4.3
+Ações Abrir, Baixar texto e Imprimir nos materiais de leitura e cartilhas em Aprender e Biblioteca Digital; impressão A4 isolada, com opção de salvar PDF pelo navegador. PDF original ainda não integrado. Estrutura da aba Páginas mantida até validação da proposta de navegação.

@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { resolveReading } from '../utils/readingMaterial';
+import { ReadingActions } from './ReadingActions';
 import {
   AREAS,
   ARTIGOS,
@@ -338,13 +340,9 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
                   </a>
                 );
               }
+              const material = resolveReading({kind: item.kind, id: item.id}, remoteArtigos, remoteEstudos, remoteCartilhas);
               return (
-                <button
-                  key={item.key}
-                  type="button"
-                  className="card"
-                  onClick={() => onOpenModalItem(item.kind, item.id)}
-                >
+                <div key={item.key} className="card">
                   <span className="ico" style={{ background: `var(--${ar.cor}-l)` }}>
                     {item.e}
                   </span>
@@ -358,7 +356,8 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
                       </React.Fragment>
                     ))}
                   </div>
-                </button>
+                  {material && <ReadingActions material={material} onOpen={() => onOpenModalItem(item.kind, item.id)} />}
+                </div>
               );
             })}
 

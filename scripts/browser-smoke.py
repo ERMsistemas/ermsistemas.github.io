@@ -57,6 +57,27 @@ with tempfile.TemporaryDirectory() as temp:
                 page.get_by_role('searchbox').fill('zzzz-sem-resultado-ludicamente');expect(page.get_by_text('Nenhum resultado encontrado',exact=False)).to_be_visible()
                 page.get_by_role('button',name='Fechar busca',exact=True).click();expect(page).to_have_url(base+'#paginas');expect(page.get_by_role('dialog')).to_have_count(0)
                 go('#conteudo/artigo/crise');expect(page.get_by_role('dialog')).to_be_visible();page.reload();expect(page.get_by_role('dialog')).to_be_visible()
+                expect(page.get_by_role('dialog').get_by_role('button',name='🖨️ Imprimir')).to_be_visible()
+                go('#aprender/baixar')
+                card=page.locator('main .card').filter(has=page.get_by_role('button',name='🖨️ Imprimir',exact=True)).first
+                expect(card.get_by_role('button',name='👀 Abrir',exact=True)).to_be_visible()
+                with page.expect_download() as download_info:
+                    card.get_by_role('button',name='⬇ Baixar',exact=True).click()
+                assert download_info.value.suggested_filename.endswith('.txt')
+                # Instrument the new preview window to avoid the native print dialog in headless Chromium.
+                page.evaluate("""() => { const original = window.open.bind(window); window.open = (...args) => {const w = original(...args); if(w) w.print = () => {w.document.documentElement.dataset.printRequested = 'true';}; return w;}; }""")
+                with page.expect_popup() as popup_info:
+                    card.get_by_role('button',name='🖨️ Imprimir',exact=True).click()
+                popup=popup_info.value
+                expect(popup.locator('article')).to_be_visible()
+                expect(popup.locator('html')).to_have_attribute('data-print-requested','true')
+                expect(popup.get_by_role('button',name='Imprimir / Salvar em PDF')).to_be_visible()
+                assert popup.locator('nav').count()==0
+                popup.emulate_media(media='print')
+                expect(popup.get_by_role('button',name='Imprimir / Salvar em PDF')).not_to_be_visible()
+                popup.close()
+                go('#paginas/biblioteca-digital')
+                expect(page.locator('main .card').filter(has=page.get_by_role('button',name='🖨️ Imprimir',exact=True)).first).to_be_visible()
                 # Valid JSON of the wrong shape must not crash the application.
                 page.evaluate("localStorage.setItem('ludicamente.lidos','null');localStorage.setItem('ludicamente.metas','{}');localStorage.setItem('ludicamente.rotina','[null]')")
                 go('#familia/jornada');go('#crianca/rotina')

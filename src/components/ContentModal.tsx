@@ -1,10 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  AREAS,
-  ARTIGOS,
-  CARTILHAS,
-  ESTUDOS_BASE,
-} from '../data/portalData';
+import { resolveReading, downloadReading, printReading } from '../utils/readingMaterial';
 import {
   RemoteArtigo,
   RemoteCartilha,
@@ -129,76 +124,9 @@ export const ContentModal: React.FC<ContentModalProps> = ({
     );
   }
 
-  let title = '';
-  let emoji = '📖';
-  let areaCor = 'coral';
-  let subtitle = '';
-  let paragraphs: Array<['p' | 'h' | 'dica', string] | ['ul', string[]]> = [];
-  let markReadId: string | null = null;
-
-  if (target.kind === 'artigo') {
-    const a = ARTIGOS.find((x) => x.id === target.id);
-    if (!a) return null;
-    title = a.titulo;
-    emoji = a.e;
-    areaCor = AREAS[a.area].cor;
-    subtitle = `${AREAS[a.area].nome} · ${a.idade}`;
-    paragraphs = a.blocos;
-    markReadId = a.id;
-  } else if (target.kind === 'estudo') {
-    const e = ESTUDOS_BASE.find((x) => x.id === target.id);
-    if (!e) return null;
-    title = e.titulo;
-    emoji = '📄';
-    areaCor = AREAS[e.area].cor;
-    subtitle = `${e.autor} · ${e.ano} · ${e.fonte}`;
-    paragraphs = [
-      ['p', e.resumo],
-      ...e.conteudo.split('\n').filter(Boolean).map((line) => ['p', line] as ['p', string]),
-      ['dica', `Tags de referência: ${e.tags}`],
-    ];
-  } else if (target.kind === 'cartilha') {
-    const c = CARTILHAS.find((x) => x.id === target.id);
-    if (!c) return null;
-    title = c.titulo;
-    emoji = c.e;
-    areaCor = AREAS[c.area].cor;
-    subtitle = `Cartilha · ${AREAS[c.area].nome}`;
-    paragraphs = c.blocos || [['p', c.resumo]];
-  } else if (target.kind === 'artigo-remoto') {
-    const r = remoteArtigos.find((x) => x.id === target.id);
-    if (!r) return null;
-    title = r.titulo;
-    emoji = r.emoji || '📝';
-    areaCor = AREAS[r.area]?.cor || 'coral';
-    subtitle = `${AREAS[r.area]?.nome || r.area}${r.idade ? ` · ${r.idade}` : ''}`;
-    paragraphs = [
-      ['p', r.resumo],
-      ...r.conteudo.split('\n').filter(Boolean).map((line) => ['p', line] as ['p', string]),
-    ];
-  } else if (target.kind === 'estudo-remoto') {
-    const r = remoteEstudos.find((x) => x.id === target.id);
-    if (!r) return null;
-    title = r.titulo;
-    emoji = '📄';
-    areaCor = AREAS[r.area]?.cor || 'lav';
-    subtitle = `${r.autor || 'Equipe Ludicamente'}${r.ano ? ` · ${r.ano}` : ''}${r.fonte ? ` · ${r.fonte}` : ''}`;
-    paragraphs = [
-      ['p', r.resumo],
-      ...r.conteudo.split('\n').filter(Boolean).map((line) => ['p', line] as ['p', string]),
-    ];
-  } else if (target.kind === 'cartilha-remota') {
-    const r = remoteCartilhas.find((x) => x.id === target.id);
-    if (!r) return null;
-    title = r.titulo;
-    emoji = r.emoji || '📥';
-    areaCor = AREAS[r.area]?.cor || 'sun';
-    subtitle = `Cartilha · ${AREAS[r.area]?.nome || r.area}`;
-    paragraphs = [
-      ['p', r.resumo],
-      ...r.conteudo.split('\n').filter(Boolean).map((line) => ['p', line] as ['p', string]),
-    ];
-  }
+  const material = resolveReading(target, remoteArtigos, remoteEstudos, remoteCartilhas);
+  if (!material) return null;
+  const { title, emoji, areaCor, subtitle, paragraphs, markReadId } = material;
 
   const fullSpeakText = `${title}. ${paragraphs
     .map((b) => (b[0] === 'ul' ? b[1].join('. ') : b[1]))
@@ -224,18 +152,6 @@ export const ContentModal: React.FC<ContentModalProps> = ({
     window.speechSynthesis.speak(u);
   };
 
-  const handleDownloadText = () => {
-    const bodyText = `${title}\n${subtitle}\n\n${paragraphs
-      .map((b) => (b[0] === 'ul' ? b[1].map((li) => `- ${li}`).join('\n') : b[1]))
-      .join('\n\n')}\n\nLudicamente, Orientação Parental`;
-    const blob = new Blob([bodyText], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.txt`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
 
   return (
     <div
@@ -289,9 +205,10 @@ export const ContentModal: React.FC<ContentModalProps> = ({
           <button type="button" className="btn lav sm" onClick={handleToggleSpeak}>
             {speaking ? '⏸ Parar leitura' : '🔊 Ouvir'}
           </button>
-          <button type="button" className="btn sky sm" onClick={handleDownloadText}>
+          <button type="button" className="btn sky sm" onClick={() => downloadReading(material)}>
             ⬇ Baixar texto
           </button>
+          <button type="button" className="btn ghost sm" onClick={() => { if (!printReading(material)) onToast('Permita abrir a prévia de impressão no navegador.'); }}>🖨️ Imprimir</button>
           <button
             type="button"
             className="btn coral sm"

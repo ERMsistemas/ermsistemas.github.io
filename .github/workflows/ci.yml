@@ -26,6 +26,7 @@ jobs:
       - run: python -m playwright install --with-deps chromium
       - run: python scripts/accessibility-css.py
       - run: python scripts/browser-smoke.py
+      - run: python scripts/browser-audit.py
       - run: test -f dist/index.html && test -f dist/.nojekyll && test ! -e dist/assets/aistudio
       - uses: actions/upload-artifact@v4
         with:

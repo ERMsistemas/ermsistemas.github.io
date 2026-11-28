@@ -20,6 +20,7 @@ import {
 import { BrotinhoMascot } from './BrotinhoMascot';
 import { resolveReading } from '../utils/readingMaterial';
 import { useText,usePortal } from './PortalPreferences';
+import { toolText } from '../utils/interfaceText';
 import { ReadingActions } from './ReadingActions';
 
 const FALAS_MASCOTE = [
@@ -144,7 +145,7 @@ export const HomePage: React.FC<HomePageProps> = ({
   const trilhasItem = SECOES_FAM.find((s) => s.id === 'trilhas');
 
   return (
-    <section className="page" aria-label="Início">
+    <section className="page" aria-label={tx(["Início","Home","Inicio"])}>
       {config?.aviso ? (
         <div className="aviso" role="status">
           <span>📣</span>
@@ -158,26 +159,19 @@ export const HomePage: React.FC<HomePageProps> = ({
 
         <div style={{ position: 'relative' }}>
           <span className="tag" style={{ background: 'var(--card)' }}>
-            Ludicamente, Orientação Parental · Portal das famílias
-          </span>
+            <span lang={locale}>{tx(["Ludicamente, Orientação Parental · Portal das famílias","Ludicamente, Parenting guidance · Family portal","Ludicamente, Orientación parental · Portal de las familias"])}</span></span>
           <h1 style={{ marginTop: 10 }}>
-            Crescer é uma jornada.
-            <br />
-            <span>Vamos juntos?</span>
+            <span lang={locale}>{tx(["Crescer é uma jornada.","Growing is a journey.","Crecer es un recorrido."])}</span><br />
+            <span><span lang={locale}>{tx(["Vamos juntos?","Shall we go together?","¿Vamos juntos?"])}</span></span>
           </h1>
           <p>
-            Aqui você encontra informações, estudos, brincadeiras e cartilhas sobre emoções,
-            aprendizagem, orientação parental e neurodiversidade — tudo em linguagem simples,
-            para explorar em família.
-          </p>
+            <span lang={locale}>{tx(["Aqui você encontra informações, estudos, brincadeiras e cartilhas sobre emoções, aprendizagem, orientação parental e neurodiversidade — tudo em linguagem simples, para explorar em família.","Find information, studies, activities and guides about emotions, learning, parenting and neurodiversity, all in plain language to explore as a family.","Encuentra información, estudios, juegos y guías sobre emociones, aprendizaje, crianza y neurodiversidad, en lenguaje sencillo para explorar en familia."])}</span></p>
           <div className="btns">
             <button type="button" className="btn coral" onClick={() => onNavigateTab('aprender')}>
-              📚 Começar a explorar
-            </button>
+              <span lang={locale}>{tx(["📚 Começar a explorar","📚 Start exploring","📚 Empezar a explorar"])}</span></button>
             <button type="button" className="btn light" onClick={() => onNavigateTab('paginas')}>
-              🧭 Ver as 15 páginas
-            </button>
-            <button type="button" className="btn mint" disabled>🤖 IA em preparação</button>
+              <span lang={locale}>{tx(["🧭 Explorar orientações","🧭 Explore guidance","🧭 Explorar orientaciones"])}</span></button>
+            <button type="button" className="btn mint" disabled><span lang={locale}>{tx(["🤖 IA em preparação","🤖 AI in preparation","🤖 IA en preparación"])}</span></button>
           </div>
         </div>
 
@@ -186,7 +180,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <button
             type="button"
             onClick={() => setFalaIdx((prev) => (prev + 1) % FALAS_MASCOTE.length)}
-            aria-label="Interagir com o mascote Brotinho"
+            aria-label={tx(["Interagir com o mascote Brotinho","Interact with Brotinho the mascot","Interactuar con la mascota Brotinho"])}
             style={{ background: 'none', border: 'none', padding: 0 }}
           >
             <BrotinhoMascot />
@@ -199,11 +193,10 @@ export const HomePage: React.FC<HomePageProps> = ({
           <BrotinhoMascot width={44} />
         </span>
         <span style={{ flex: 1 }}>
-          <b style={{ fontSize: '1.05rem' }}>Conheça o projeto</b>
+          <b style={{ fontSize: '1.05rem' }}><span lang={locale}>{tx(["Conheça o projeto","Get to know the project","Conoce el proyecto"])}</span></b>
           <br />
           <span style={{ color: 'var(--muted)', fontSize: '0.93rem' }}>
-            Saiba mais sobre o Ludicamente, Orientação Parental.
-          </span>
+            <span lang={locale}>{tx(["Saiba mais sobre o Ludicamente, Orientação Parental.","Learn more about Ludicamente, Parenting guidance.","Conoce más sobre Ludicamente, Orientación parental."])}</span></span>
         </span>
         <span style={{ fontSize: '1.4rem' }}>→</span>
       </button>
@@ -214,7 +207,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="dica-semana" style={{ marginBottom: 14 }}>
             <span className="ic">💡</span>
             <div>
-              <span className="tag" style={{ background: 'var(--card)' }}>Recado da semana</span>
+              <span className="tag" style={{ background: 'var(--card)' }}><span lang={locale}>{tx(["Recado da semana","Message of the week","Mensaje de la semana"])}</span></span>
               <p style={{ margin: '8px 0 0', fontSize: '1.05rem', fontWeight: 700 }}>{config.dica}</p>
             </div>
           </div>
@@ -223,7 +216,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="dica-semana">
           <span className="ic">{artigoSemana.e}</span>
           <div style={{ flex: 1 }}>
-            <span className="tag" style={{ background: 'var(--card)' }}>💡 Leitura da semana</span>
+            <span className="tag" style={{ background: 'var(--card)' }}><span lang={locale}>{tx(["💡 Leitura da semana","💡 Reading of the week","💡 Lectura de la semana"])}</span></span>
             <h3 style={{ fontSize: '1.3rem', marginTop: 8 }}>{artigoSemana.titulo}</h3>
             <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>{artigoSemana.resumo}</p>
             <div className="btns" style={{ marginTop: 10 }}>
@@ -232,8 +225,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                 className="btn sun sm"
                 onClick={() => onOpenModalItem('artigo', artigoSemana.id)}
               >
-                Ler agora
-              </button>
+                <span lang={locale}>{tx(["Ler agora","Read now","Leer ahora"])}</span></button>
             </div>
           </div>
         </div>
@@ -241,8 +233,8 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Para usar hoje */}
       <div className="secao">
-        <h2>🧰 Para usar hoje</h2>
-        <p className="sub">As ferramentas mais usadas e as trilhas para os pais. Toque para abrir.</p>
+        <h2><span lang={locale}>{tx(["🧰 Para usar hoje","🧰 Use today","🧰 Para usar hoy"])}</span></h2>
+        <p className="sub"><span lang={locale}>{tx(["As ferramentas mais usadas e as trilhas para os pais. Toque para abrir.","Popular tools and learning paths for parents. Tap to open.","Herramientas populares y rutas para las familias. Toca para abrir."])}</span></p>
         <div className="atalhos">
           {atalhosFerramentas.map(
             (f) =>
@@ -251,7 +243,7 @@ export const HomePage: React.FC<HomePageProps> = ({
                   <span className="ico" style={{ background: `var(--${f.cor}-l)` }}>
                     {f.e}
                   </span>
-                  <span>{f.t}</span>
+                  <span lang={locale}>{tx(toolText[f.id].title)}</span>
                 </button>
               )
           )}
@@ -264,7 +256,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               <span className="ico" style={{ background: `var(--${trilhasItem.cor}-l)` }}>
                 {trilhasItem.e}
               </span>
-              <span>Trilhas para os pais</span>
+              <span><span lang={locale}>{tx(["Trilhas para os pais","Learning paths for parents","Rutas para las familias"])}</span></span>
             </button>
           ) : null}
         </div>
@@ -273,9 +265,9 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Novidades do acervo local e publicações futuras */}
       {(
         <section className="secao" aria-labelledby="novidades-titulo">
-          <h2 id="novidades-titulo">✨ Novidades</h2>
-          <p className="sub">Textos, estudos, vídeos e cartilhas acrescentados recentemente.</p>
-          <p className="sub">{novidades.some(item => item.criadoEm > 0) ? "Publicações recentes e destaques do acervo inicial." : "Conheça os destaques do acervo inicial do Ludicamente."}</p>
+          <h2 id="novidades-titulo"><span lang={locale}>{tx(["✨ Novidades","✨ What's new","✨ Novedades"])}</span></h2>
+          <p className="sub"><span lang={locale}>{tx(["Textos, estudos, vídeos e cartilhas acrescentados recentemente.","Recently added texts, studies, videos and guides.","Textos, estudios, vídeos y guías añadidos recientemente."])}</span></p>
+          <p className="sub" lang={locale}>{novidades.some(item => item.criadoEm > 0) ? tx(["Publicações recentes e destaques do acervo inicial.","Recent publications and highlights from the initial collection.","Publicaciones recientes y destacados del acervo inicial."]) : tx(["Conheça os destaques do acervo inicial do Ludicamente.","Discover highlights from Ludicamente’s initial collection.","Conoce los destacados del acervo inicial de Ludicamente."])}</p>
           <div className="grid">
             {novidades.map((item) => {
               const ar = AREAS[item.area as keyof typeof AREAS] || AREAS.psicologia;
@@ -301,20 +293,19 @@ export const HomePage: React.FC<HomePageProps> = ({
                     ) : item.kind === 'video' ? (
                       <div className="btns" style={{ marginTop: 8 }}>
                         {item.link && /^https:\/\//i.test(item.link) ? (
-                          <a className="btn sky sm" href={item.link} target="_blank" rel="noopener noreferrer">▶ Assistir</a>
-                        ) : <button type="button" className="btn sky sm" onClick={() => onNavigateTab('aprender')}>Ver em Aprender</button>}
+                          <a className="btn sky sm" href={item.link} target="_blank" rel="noopener noreferrer"><span lang={locale}>{tx(["▶ Assistir","▶ Watch","▶ Ver"])}</span></a>
+                        ) : <button type="button" className="btn sky sm" onClick={() => onNavigateTab('aprender')}><span lang={locale}>{tx(["Ver em Aprender","See in Learn","Ver en Aprender"])}</span></button>}
                       </div>
-                    ) : <p className="nota">Material indisponível nesta prévia.</p>}
+                    ) : <p className="nota"><span lang={locale}>{tx(["Material indisponível nesta prévia.","Material unavailable in this preview.","Material no disponible en esta versión preliminar."])}</span></p>}
                   </div>
                 </article>
               );
             })}
           </div>
-          {remoteVideos.length === 0 && <p className="sub">🎬 Vídeos: ainda não há vídeos cadastrados nesta prévia.</p>}
+          {remoteVideos.length === 0 && <p className="sub"><span lang={locale}>{tx(["🎬 Vídeos: ainda não há vídeos cadastrados nesta prévia.","🎬 Videos: no videos have been added to this preview yet.","🎬 Vídeos: aún no hay vídeos registrados en esta versión preliminar."])}</span></p>}
           <div className="btns">
             <button type="button" className="btn lav sm" onClick={() => onNavigateTab('aprender')}>
-              📚 Ver tudo em Aprender
-            </button>
+              <span lang={locale}>{tx(["📚 Ver tudo em Aprender","📚 See everything in Learn","📚 Ver todo en Aprender"])}</span></button>
           </div>
         </section>
       )}
@@ -322,8 +313,8 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Próximos encontros */}
       {proximosEventos.length > 0 ? (
         <div className="secao">
-          <h2>📅 Próximos encontros</h2>
-          <p className="sub">Grupos, palestras e eventos para as famílias.</p>
+          <h2><span lang={locale}>{tx(["📅 Próximos encontros","📅 Upcoming meetings","📅 Próximos encuentros"])}</span></h2>
+          <p className="sub"><span lang={locale}>{tx(["Grupos, palestras e eventos para as famílias.","Groups, talks and events for families.","Grupos, charlas y eventos para las familias."])}</span></p>
           <div style={{ display: 'grid', gap: 12 }}>
             {proximosEventos.map((ev) => {
               const [, m, d] = ev.data.split('-');
@@ -345,43 +336,42 @@ export const HomePage: React.FC<HomePageProps> = ({
           </div>
           <div className="btns">
             <button type="button" className="btn coral sm" onClick={() => onOpenFamSec('agenda')}>
-              Ver agenda e agendamentos
-            </button>
+              <span lang={locale}>{tx(["Ver agenda e agendamentos","View calendar and appointments","Ver agenda y citas"])}</span></button>
           </div>
         </div>
       ) : null}
 
       {/* Por onde começar? */}
       <div className="secao">
-        <h2>Por onde começar?</h2>
-        <p className="sub">Escolha o que mais combina com o momento da sua família.</p>
+        <h2><span lang={locale}>{tx(["Por onde começar?","Where to start?","¿Por dónde empezar?"])}</span></h2>
+        <p className="sub"><span lang={locale}>{tx(["Escolha o que mais combina com o momento da sua família.","Choose what best fits your family right now.","Elige lo que mejor se adapte al momento de tu familia."])}</span></p>
         <div className="grid caminhos">
           <button type="button" className="card" onClick={() => onOpenModalItem('artigo', 'crise')}>
             <span className="ico" style={{ background: 'var(--coral-l)' }}>🌋</span>
             <span>
-              <h3>Meu filho tem crises</h3>
-              <p>Choro intenso, se joga, não escuta.</p>
+              <h3><span lang={locale}>{tx(["Meu filho tem crises","My child has meltdowns","Mi hijo tiene crisis"])}</span></h3>
+              <p><span lang={locale}>{tx(["Choro intenso, se joga, não escuta.","Intense crying, falling to the floor, not listening.","Llanto intenso, se tira al suelo, no escucha."])}</span></p>
             </span>
           </button>
           <button type="button" className="card" onClick={() => onOpenModalItem('artigo', 'aprender')}>
             <span className="ico" style={{ background: 'var(--sun-l)' }}>📚</span>
             <span>
-              <h3>Dificuldade para aprender</h3>
-              <p>Leitura, tarefa de casa, atenção.</p>
+              <h3><span lang={locale}>{tx(["Dificuldade para aprender","Learning difficulties","Dificultad para aprender"])}</span></h3>
+              <p><span lang={locale}>{tx(["Leitura, tarefa de casa, atenção.","Reading, homework, attention.","Lectura, tareas escolares, atención."])}</span></p>
             </span>
           </button>
           <button type="button" className="card" onClick={() => onOpenModalItem('artigo', 'diagnostico')}>
             <span className="ico" style={{ background: 'var(--lav-l)' }}>🧭</span>
             <span>
-              <h3>Recebi um diagnóstico</h3>
-              <p>Autismo, TDAH... e agora?</p>
+              <h3><span lang={locale}>{tx(["Recebi um diagnóstico","We received a diagnosis","Recibimos un diagnóstico"])}</span></h3>
+              <p><span lang={locale}>{tx(["Autismo, TDAH... e agora?","Autism, ADHD... what now?","Autismo, TDAH... ¿y ahora?"])}</span></p>
             </span>
           </button>
           <button type="button" className="card" onClick={() => onOpenTool('brincadeiras')}>
             <span className="ico" style={{ background: 'var(--mint-l)' }}>🧸</span>
             <span>
-              <h3>Quero brincar com ele</h3>
-              <p>Ideias simples para hoje.</p>
+              <h3><span lang={locale}>{tx(["Quero brincar com ele","I want to play with my child","Quiero jugar con mi hijo"])}</span></h3>
+              <p><span lang={locale}>{tx(["Ideias simples para hoje.","Simple ideas for today.","Ideas sencillas para hoy."])}</span></p>
             </span>
           </button>
         </div>
@@ -389,8 +379,8 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Estudos em destaque */}
       <div className="secao">
-        <h2>📄 Estudos e guias de referência</h2>
-        <p className="sub">Documentos técnicos usados também pelo Brotinho IA nas respostas às famílias.</p>
+        <h2><span lang={locale}>{tx(["📄 Estudos e guias de referência","📄 Studies and reference guides","📄 Estudios y guías de referencia"])}</span></h2>
+        <p className="sub"><span lang={locale}>{tx(["Documentos técnicos de referência para as famílias. A IA ainda está em preparação.","Technical reference documents for families. The AI feature is not yet available.","Documentos técnicos de referencia para las familias. La función de IA aún no está disponible."])}</span></p>
         <div className="grid">
           {ESTUDOS_BASE.slice(0, 3).map((est) => {
             const ar = AREAS[est.area];
@@ -420,7 +410,7 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Um convite para hoje */}
       <div className="secao">
         <div className="widget" style={{ background: 'linear-gradient(135deg, var(--mint-l), var(--card))' }}>
-          <h3>🎈 Um convite para hoje</h3>
+          <h3><span lang={locale}>{tx(["🎈 Um convite para hoje","🎈 An invitation for today","🎈 Una invitación para hoy"])}</span></h3>
           <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', marginTop: 10 }}>
             <span style={{ fontSize: '2.4rem', lineHeight: 1 }}>{convite.e}</span>
             <div>
@@ -429,11 +419,11 @@ export const HomePage: React.FC<HomePageProps> = ({
               <div className="meta-inline">
                 <span>{convite.area}</span>
                 <span aria-hidden="true">·</span>
-                <span>Material: {convite.mat}</span>
+                <span><span lang={locale}>{tx(["Material:","Materials:","Material:"])}</span>{convite.mat}</span>
                 {readIds.length > 0 ? (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span>{readIds.length} leituras concluídas</span>
+                    <span>{readIds.length} <span lang={locale}>{tx(["leituras concluídas","completed readings","lecturas completadas"])}</span></span>
                   </>
                 ) : null}
               </div>
@@ -445,15 +435,13 @@ export const HomePage: React.FC<HomePageProps> = ({
               className="btn mint sm"
               onClick={() => setConviteIdx((prev) => (prev + 1) % BRINCADEIRAS.length)}
             >
-              🎲 Sortear outra brincadeira
-            </button>
+              <span lang={locale}>{tx(["🎲 Sortear outra brincadeira","🎲 Pick another activity","🎲 Elegir otro juego"])}</span></button>
             <button
               type="button"
               className="btn ghost sm"
               onClick={() => onOpenTool('brincadeiras')}
             >
-              Ver todas as brincadeiras
-            </button>
+              <span lang={locale}>{tx(["Ver todas as brincadeiras","See all activities","Ver todos los juegos"])}</span></button>
           </div>
         </div>
       </div>

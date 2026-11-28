@@ -1,3 +1,5 @@
+import type { Locale } from './locale';
+import { localizedSearchDoc, searchAliases } from './searchLocale';
 import {
   ARTIGOS,
   CARTILHAS,
@@ -39,6 +41,7 @@ export interface KnowledgeDoc {
   body: string;
   route: string;
   badge: string;
+  language?: Locale;
 }
 
 export interface DynamicPortalContent {
@@ -306,7 +309,8 @@ export function searchPortalContent(
   queryText: string,
   catalog: KnowledgeDoc[],
   kindFilter?: KnowledgeItemKind | 'todos',
-  maxResults = 8
+  maxResults = 8,
+  locale: Locale = 'pt-BR'
 ): KnowledgeDoc[] {
   const q = normalizeText(queryText).trim();
   const terms = q.split(/\s+/).filter((w) => w.length >= 2);
@@ -314,18 +318,21 @@ export function searchPortalContent(
     ? catalog.filter((d) => d.kind === kindFilter)
     : catalog;
 
-  if (!terms.length) return filtered.slice(0, maxResults);
+  if (!terms.length) return filtered.slice(0, maxResults).map(d=>localizedSearchDoc(d,locale));
 
   const scored = filtered
     .map((doc) => {
-      const titleNorm = normalizeText(doc.title);
-      const summaryNorm = normalizeText(doc.summary);
+      const localized=localizedSearchDoc(doc,locale);
+      const titleNorm = normalizeText(doc.title+' '+localized.title);
+      const summaryNorm = normalizeText(doc.summary+' '+localized.summary);
       const bodyNorm = normalizeText(doc.body);
       let score = 0;
       for (const term of terms) {
         if (titleNorm.includes(term)) score += 6;
         if (summaryNorm.includes(term)) score += 3;
         if (bodyNorm.includes(term)) score += 1;
+        if(locale!=='pt-BR')for(const [pt,en,es] of searchAliases){const alias=normalizeText(locale==='en'?en:es).split(/\s+/);if(alias.includes(term)){const keys=normalizeText(pt).split(/\s+/);if(keys.some(k=>titleNorm.includes(k)))score+=4;else if(keys.some(k=>summaryNorm.includes(k)))score+=2;else if(keys.some(k=>bodyNorm.includes(k)))score+=1;}}
+
       }
       if (doc.kind === 'estudo' || doc.kind === 'artigo') score += 0.2;
       return { doc, score };
@@ -333,5 +340,5 @@ export function searchPortalContent(
     .filter((item) => item.score >= 1)
     .sort((a, b) => b.score - a.score);
 
-  return scored.slice(0, maxResults).map((x) => x.doc);
+  return scored.slice(0, maxResults).map((x) => localizedSearchDoc(x.doc,locale));
 }

@@ -215,7 +215,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
   };
 
   if (activeSec && ['agenda', 'mensagem', 'checklist', 'contato'].includes(activeSec)) {
-    return <section className="page"><button type="button" className="btn sm" onClick={() => onSelectSec(null)}>← Para a família</button><div className="widget"><h3>Recurso em preparação</h3><p>{PREVIEW_MESSAGE}</p><p>Não informe dados pessoais ou informações de saúde nesta prévia.</p></div></section>;
+    return <section className="page"><button type="button" className="btn sm" onClick={() => onSelectSec(null)}><span lang={locale}>{tx(["← Para a família","← For families","← Para la familia"])}</span></button><div className="widget"><h3><span lang={locale}>{tx(["Recurso em preparação","Resource in preparation","Recurso en preparación"])}</span></h3><p>{PREVIEW_MESSAGE}</p><p><span lang={locale}>{tx(["Não informe dados pessoais ou informações de saúde nesta prévia.","Do not enter personal or health information in this preview.","No introduzcas datos personales ni información de salud en esta versión preliminar."])}</span></p></div></section>;
   }
 
   if (!activeSec) {
@@ -254,8 +254,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
     <section className="page" aria-label={currentMeta?.t || 'Para a família'}>
       <div className="voltar-bar">
         <button type="button" className="btn sm" onClick={() => onSelectSec(null)}>
-          ← Tudo de Para a família
-        </button>
+          <span lang={locale}>{tx(["← Tudo de Para a família","← All family resources","← Todos los recursos familiares"])}</span></button>
         {currentMeta ? (
           <span className="tag" style={{ background: `var(--${currentMeta.cor}-l)`, color: 'var(--ink)' }}>
             {currentMeta.e} {currentMeta.t}
@@ -266,12 +265,12 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
       {/* 1. Minha jornada */}
       {activeSec === 'jornada' && (
         <div className="widget">
-          <h3>🌱 Minha jornada</h3>
-          <p className="sub">Acompanhe leituras concluídas e metas práticas da sua família (salvas só no seu aparelho).</p>
+          <h3><span lang={locale}>{tx(["🌱 Minha jornada","🌱 My journey","🌱 Mi recorrido"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Acompanhe leituras concluídas e metas práticas da sua família (salvas só no seu aparelho).","Track your family’s completed readings and practical goals (stored only on your device).","Sigue las lecturas completadas y metas prácticas de tu familia (guardadas solo en tu dispositivo)."])}</span></p>
 
           <div className="selos" style={{ marginBottom: 16 }}>
-            <span>⭐ {readIds.length} artigos lidos</span>
-            <span>🎯 {metas.filter((m) => m.done).length} metas concluídas</span>
+            <span>⭐ {readIds.length} <span lang={locale}>{tx(["artigos lidos","articles read","artículos leídos"])}</span></span>
+            <span>🎯 {metas.filter((m) => m.done).length} <span lang={locale}>{tx(["metas concluídas","goals completed","metas completadas"])}</span></span>
           </div>
 
           <form
@@ -288,17 +287,16 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                 type="text"
                 value={newMeta}
                 onChange={(e) => setNewMeta(e.target.value)}
-                aria-label="Nova meta" placeholder="Ex.: Testar o timer visual antes de desligar a TV..."
+                aria-label={tx(["Nova meta","New goal","Nueva meta"])} placeholder={tx(["Ex.: Testar o timer visual antes de desligar a TV...","E.g. Try the visual timer before turning off the TV...","Ej.: Probar el temporizador visual antes de apagar la TV..."])}
               />
               <button type="submit" className="btn pink sm">
-                + Meta
-              </button>
+                <span lang={locale}>{tx(["+ Meta","+ Goal","+ Meta"])}</span></button>
             </div>
           </form>
 
           <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
             {metas.length === 0 ? (
-              <div className="vazio">Nenhuma meta pessoal criada ainda.</div>
+              <div className="vazio"><span lang={locale}>{tx(["Nenhuma meta pessoal criada ainda.","No personal goals yet.","Aún no hay metas personales."])}</span></div>
             ) : (
               metas.map((m) => (
                 <div
@@ -345,8 +343,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
             return (
               <div key={tr.id} className="widget">
                 <span className="tag" style={{ background: `var(--${tr.cor}-l)` }}>
-                  {tr.e} Trilha guiada
-                </span>
+                  {tr.e} <span lang={locale}>{tx(["Trilha guiada","Guided path","Ruta guiada"])}</span></span>
                 <h3 style={{ marginTop: 8 }}>{tr.nome}</h3>
                 <p className="sub">{tr.desc}</p>
                 <div style={{ display: 'grid', gap: 8 }}>
@@ -371,8 +368,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                   })}
                 </div>
                 <p className="nota" style={{ marginBottom: 0 }}>
-                  Progresso nesta trilha: {doneCount} de {tr.passos.length} passos
-                </p>
+                  <span lang={locale}>{tx(["Progresso nesta trilha:","Progress on this path:","Progreso en esta ruta:"])}</span>{doneCount} <span lang={locale}>{tx(["de","of","de"])}</span>{tr.passos.length} <span lang={locale}>{tx(["passos","steps","pasos"])}</span></p>
               </div>
             );
           })}
@@ -389,9 +385,9 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
               <span className="tag" style={{ background: 'var(--sky-l)', marginBottom: 8 }}>
                 {d.lei}
               </span>
-              <p><b>O que garante:</b> {d.oque}</p>
-              <p><b>Quem tem direito:</b> {d.quem}</p>
-              <p><b>Onde buscar:</b> {d.onde}</p>
+              <p><b><span lang={locale}>{tx(["O que garante:","What it guarantees:","Qué garantiza:"])}</span></b> {d.oque}</p>
+              <p><b><span lang={locale}>{tx(["Quem tem direito:","Who is eligible:","Quién tiene derecho:"])}</span></b> {d.quem}</p>
+              <p><b><span lang={locale}>{tx(["Onde buscar:","Where to seek help:","Dónde buscar ayuda:"])}</span></b> {d.onde}</p>
               <div className="btns">
                 {d.links.map(([label, url]) => (
                   <a
@@ -689,8 +685,8 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
       {/* 6. Dúvidas frequentes */}
       {activeSec === 'duvidas' && (
         <div className="widget">
-          <h3>💬 Dúvidas frequentes</h3>
-          <p className="sub">Respostas diretas para as perguntas mais comuns das famílias.</p>
+          <h3><span lang={locale}>{tx(["💬 Dúvidas frequentes","💬 Frequently asked questions","💬 Preguntas frecuentes"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Respostas diretas para as perguntas mais comuns das famílias.","Direct answers to common family questions.","Respuestas directas a las preguntas más comunes de las familias."])}</span></p>
           {FAQ.map(([q, r], idx) => (
             <details key={idx} className="faq" open={activeItem === idx ? true : undefined}>
               <summary>{q}</summary>
@@ -703,14 +699,14 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
       {/* 7. Glossário */}
       {activeSec === 'glossario' && (
         <div className="widget">
-          <h3>📘 Glossário</h3>
-          <p className="sub">Termos técnicos explicados em linguagem simples.</p>
+          <h3><span lang={locale}>{tx(["📘 Glossário","📘 Glossary","📘 Glosario"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Termos técnicos explicados em linguagem simples.","Technical terms explained in plain language.","Términos técnicos explicados en lenguaje sencillo."])}</span></p>
           {activeItem != null && GLOSSARIO[activeItem] && <div className="card"><h3>{GLOSSARIO[activeItem][0]}</h3><p>{GLOSSARIO[activeItem][1]}</p></div>}
           <input
             type="search"
             value={glosQuery}
             onChange={(e) => setGlosQuery(e.target.value)}
-            aria-label="Filtrar glossário" placeholder="Filtrar palavra (ex.: ABA, PEI, ecolalia, meltdown...)"
+            aria-label={tx(["Filtrar glossário","Filter glossary","Filtrar glosario"])} placeholder={tx(["Filtrar palavra (ex.: ABA, PEI, ecolalia, meltdown...)","Filter Portuguese terms (e.g. ABA, PEI, ecolalia, meltdown...)","Filtrar términos en portugués (ej.: ABA, PEI, ecolalia, meltdown...)"])}
             style={{ marginBottom: 14 }}
           />
           <div className="grid">
@@ -732,11 +728,11 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
       {/* 8. Quiz para os pais */}
       {activeSec === 'quiz' && (
         <div className="widget">
-          <h3>🧠 Quiz para os pais</h3>
+          <h3><span lang={locale}>{tx(["🧠 Quiz para os pais","🧠 Parent quiz","🧠 Cuestionario para familias"])}</span></h3>
           {quizFinished ? (
             <div style={{ textAlign: 'center', padding: 18 }}>
-              <h2>🎉 Você acertou {quizScore} de {QUIZ.length}!</h2>
-              <p className="sub">Cada situação cotidiana é uma chance de aprender com afeto e segurança.</p>
+              <h2><span lang={locale}>{tx(["🎉 Você acertou","🎉 You got","🎉 Acertaste"])}</span>{quizScore} <span lang={locale}>{tx(["de","of","de"])}</span>{QUIZ.length}!</h2>
+              <p className="sub"><span lang={locale}>{tx(["Cada situação cotidiana é uma chance de aprender com afeto e segurança.","Every everyday situation is a chance to learn with care and safety.","Cada situación cotidiana es una oportunidad para aprender con afecto y seguridad."])}</span></p>
               <button
                 type="button"
                 className="btn lav"
@@ -747,8 +743,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                   setQuizFinished(false);
                 }}
               >
-                ↺ Refazer quiz
-              </button>
+                <span lang={locale}>{tx(["↺ Refazer quiz","↺ Try quiz again","↺ Repetir cuestionario"])}</span></button>
             </div>
           ) : (
             (() => {
@@ -756,7 +751,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
               return (
                 <div>
                   <span className="tag" style={{ background: 'var(--lav-l)' }}>
-                    Pergunta {quizIdx + 1} de {QUIZ.length}
+                    <span lang={locale}>{tx(["Pergunta","Question","Pregunta"])}</span>{quizIdx + 1} <span lang={locale}>{tx(["de","of","de"])}</span>{QUIZ.length}
                   </span>
                   <h3 style={{ marginTop: 10 }}>{q.q}</h3>
                   <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
@@ -800,7 +795,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                           className="btn ghost sm"
                           onClick={() => onOpenRoute(`artigo:${q.ref}`)}
                         >
-                          📖 Ler artigo: {q.rt}
+                          <span lang={locale}>{tx(["📖 Ler artigo:","📖 Read article:","📖 Leer artículo:"])}</span>{q.rt}
                         </button>
                         <button
                           type="button"

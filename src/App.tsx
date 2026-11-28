@@ -72,6 +72,8 @@ export default function App() {
   const favoriteAction=useCallback((r:string)=>setFavorites(old=>toggleFavorite(old,r)),[]);
   useEffect(()=>{const sync=()=>setPreferredVoice(parseBoardVoice(readPreference(BOARD_VOICE_KEY)));window.addEventListener('ludicamente-voice',sync);return()=>window.removeEventListener('ludicamente-voice',sync);},[]);
   const mainRef=useRef<HTMLElement>(null);
+  const backgroundRef=useRef<HTMLDivElement>(null);
+  useEffect(()=>{if(backgroundRef.current)backgroundRef.current.inert=!!modalTarget;},[modalTarget]);
   const lastPage=useRef('');
   const pageKey=[activeTab,activePageId,activeTool,activeFamSec,activeFamItem,apTipo].join('/');
   useEffect(()=>{if(lastPage.current && lastPage.current!==pageKey && !modalTarget) mainRef.current?.focus({preventScroll:true});lastPage.current=pageKey;},[pageKey,modalTarget]);
@@ -81,9 +83,10 @@ export default function App() {
   const tabLabels:Record<MainTab,string>={inicio:t.home,paginas:t.pages,aprender:t.learn,crianca:t.child,familia:t.family,sobre:t.about,admin:t.admin};
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.title = `Ludicamente | ${t.subtitle}`;
+    const detail=activePageId?localize(locale,pageNames[activePageId]):activeTool&&toolText[activeTool]?localize(locale,toolText[activeTool].title):activeFamSec&&familyText[activeFamSec]?localize(locale,familyText[activeFamSec].title):tabLabels[visibleTab];
+    document.title = `${detail} | Ludicamente`;
     try { localStorage.setItem(LOCALE_KEY, locale); } catch { /* storage optional */ }
-  }, [locale, t]);
+  }, [locale, t, pageKey, visibleTab]);
 
   const [theme, setTheme] = useState<ThemePreference>(() => {
     try { return parseTheme(localStorage.getItem(THEME_KEY)); } catch { return 'system'; }
@@ -196,7 +199,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <PortalPreferences.Provider value={{locale,favorites,toggleFavorite:favoriteAction,readingMode,setReadingMode}}>
-      <div inert={!!modalTarget}>
+      <div ref={backgroundRef}>
       <button className="skip-link" type="button" onClick={()=>mainRef.current?.focus()}>{tx(['Ir ao conteúdo','Skip to content','Saltar al contenido'])}</button>
       <header className="top">
         <div className="wrap">
@@ -223,6 +226,9 @@ export default function App() {
             >
               🔍
             </button>
+            <button type="button" onClick={()=>setFontSize(f=>Math.max(14,f-1))} aria-label={t.decrease} disabled={fontSize<=14}>A−</button>
+            <output className="header-font-value" aria-live="polite" aria-label={tx(['Tamanho do texto','Text size','Tamaño del texto'])}>{Math.round(fontSize/16*100)}%</output>
+            <button type="button" onClick={()=>setFontSize(f=>Math.min(32,f+1))} aria-label={t.increase} disabled={fontSize>=32}>A+</button>
             <button
               type="button"
               className="quem" aria-label={t.about}
@@ -241,15 +247,14 @@ export default function App() {
             </button>
           </div>
         </div>
-        <div className="wrap"><details className="portal-settings"><summary>{tx(['⚙ Acessibilidade e preferências','⚙ Accessibility and preferences','⚙ Accesibilidad y preferencias'])}</summary>
+        <div className="wrap portal-preferences-bar" role="group" aria-label={tx(['Acessibilidade e preferências','Accessibility and preferences','Accesibilidad y preferencias'])}>
           <div className="settings-grid">
           <div><label htmlFor="portal-theme">{t.appearance}</label><select id="portal-theme" value={theme} onChange={event => setTheme(parseTheme(event.target.value))}><option value="system">{t.system}</option><option value="light">{t.light}</option><option value="dark">{t.dark}</option></select></div>
           <div><label htmlFor="portal-language">{t.language}</label><select id="portal-language" value={locale} onChange={event=>setLocale(parseLocale(event.target.value))}><option value="pt-BR" lang="pt-BR">Português (Brasil)</option><option value="en" lang="en">English</option><option value="es" lang="es">Español</option></select></div>
-          <div><span id="font-label">{tx(['Tamanho do texto','Text size','Tamaño del texto'])}</span><div className="btns" role="group" aria-labelledby="font-label"><button type="button" className="btn ghost sm" disabled={fontSize<=14} onClick={()=>setFontSize(f=>Math.max(14,f-1))} aria-label={t.decrease}>A−</button><output aria-live="polite">{Math.round(fontSize/16*100)}%</output><button type="button" className="btn ghost sm" disabled={fontSize>=32} onClick={()=>setFontSize(f=>Math.min(32,f+1))} aria-label={t.increase}>A+</button></div></div>
           <div className="settings-toggles"><label><input type="checkbox" checked={contrast} onChange={e=>setContrast(e.target.checked)}/>{tx(['Alto contraste','High contrast','Alto contraste'])}</label><label><input type="checkbox" checked={reduceMotion} onChange={e=>setReduceMotion(e.target.checked)}/>{tx(['Reduzir movimentos','Reduce motion','Reducir movimiento'])}</label><label><input type="checkbox" checked={readingMode} onChange={e=>setReadingMode(e.target.checked)}/>{tx(['Modo leitura','Reading mode','Modo lectura'])}</label></div>
           <div><label htmlFor="portal-voice">{tx(['Voz da prancha (português)','Board voice (Portuguese)','Voz del tablero (portugués)'])}</label><select id="portal-voice" value={preferredVoice.startsWith('device:')?'device':preferredVoice} onChange={e=>{const v=parseBoardVoice(e.target.value);savePreference(BOARD_VOICE_KEY,v);setPreferredVoice(v);window.dispatchEvent(new Event('ludicamente-voice'));}}><option value="feminina">{tx(['Feminina','Female','Femenina'])}</option><option value="masculina">{tx(['Masculina','Male','Masculina'])}</option>{preferredVoice.startsWith('device:')&&<option value="device" disabled>{tx(['Voz do dispositivo','Device voice','Voz del dispositivo'])}</option>}</select><button type="button" className="btn ghost sm" onClick={()=>{navigate('#crianca/prancha');}}>{tx(['Mais vozes na prancha','More voices on the board','Más voces en el tablero'])}</button></div>
           <div><button type="button" className="btn ghost" onClick={()=>{setFontSize(16);setTheme('system');setContrast(false);setReduceMotion(false);setReadingMode(false);}}>{tx(['Restaurar aparência padrão','Reset appearance','Restablecer apariencia'])}</button></div>
-          </div></details></div>
+          </div></div>
       </header>
 
       <nav className="tabs" aria-label={t.nav}><div className="wrap">

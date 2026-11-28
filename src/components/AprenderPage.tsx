@@ -157,7 +157,7 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
   const marcoAtual = MARCOS.find((m) => m.id === idadeSel) || MARCOS[0];
 
   return (
-    <section className="page" aria-label="Aprender">
+    <section className="page" aria-label={tx(["Aprender","Learn","Aprender"])}>
       <div
         className="banner"
         style={{
@@ -213,10 +213,9 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
 
       {mostraMarcos ? (
         <div className="secao" id="marcos">
-          <h2>👶 Desenvolvimento por idade</h2>
+          <h2><span lang={locale}>{tx(["👶 Desenvolvimento por idade","👶 Development by age","👶 Desarrollo por edad"])}</span></h2>
           <p className="sub">
-            O que a maioria das crianças já faz em cada fase — e quando vale conversar com a equipe.
-          </p>
+            <span lang={locale}>{tx(["O que a maioria das crianças já faz em cada fase — e quando vale conversar com a equipe.","What most children can do at each stage and when it is worth talking to the team.","Lo que suele hacer la mayoría de los niños en cada etapa y cuándo conviene hablar con el equipo."])}</span></p>
           <div className="chips" style={{ margin: '6px 0 16px' }}>
             {MARCOS.map((m) => (
               <button
@@ -234,7 +233,7 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
           <div className="two">
             <div className="idade-card">
               <h2 style={{ fontSize: '1.7rem' }}>
-                {marcoAtual.e} Até {marcoAtual.nome}
+                {marcoAtual.e} <span lang={locale}>{tx(["Até","By","Hasta"])}</span>{marcoAtual.nome}
               </h2>
               {(Object.entries(marcoAtual.itens) as Array<[string, string[]]>).map(([grupo, lista]) => (
                 <div key={grupo}>
@@ -252,43 +251,37 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
 
             <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
               <div className="idade-card alerta" style={{ background: 'var(--coral-l)' }}>
-                <h2 style={{ fontSize: '1.4rem' }}>🔎 Converse com a equipe se</h2>
+                <h2 style={{ fontSize: '1.4rem' }}><span lang={locale}>{tx(["🔎 Converse com a equipe se","🔎 Talk to the team if","🔎 Habla con el equipo si"])}</span></h2>
                 <ul>
                   {marcoAtual.alerta.map((al) => (
                     <li key={al}>{al}</li>
                   ))}
-                  <li>A criança ainda não faz várias coisas da lista desta idade</li>
-                  <li>Perdeu habilidades que já tinha (isso vale para qualquer idade)</li>
-                  <li>Você está preocupado — a sua percepção conta muito</li>
+                  <li><span lang={locale}>{tx(["A criança ainda não faz várias coisas da lista desta idade","The child is not yet doing several things listed for this age","El niño aún no hace varias cosas de la lista de esta edad"])}</span></li>
+                  <li><span lang={locale}>{tx(["Perdeu habilidades que já tinha (isso vale para qualquer idade)","The child has lost skills they previously had (at any age)","Ha perdido habilidades que ya tenía (a cualquier edad)"])}</span></li>
+                  <li><span lang={locale}>{tx(["Você está preocupado — a sua percepção conta muito","You are concerned; your observations matter","Te preocupa algo; tu percepción es importante"])}</span></li>
                 </ul>
               </div>
               <div className="widget">
-                <h3>🌱 Cada criança tem o seu ritmo</h3>
+                <h3><span lang={locale}>{tx(["🌱 Cada criança tem o seu ritmo","🌱 Every child has their own pace","🌱 Cada niño tiene su ritmo"])}</span></h3>
                 <p style={{ margin: 0, color: 'var(--muted)' }}>
-                  Esta lista não é uma prova nem um diagnóstico. Ela mostra o que a maioria das
-                  crianças já faz até essa idade. Se o seu filho ainda não faz algumas coisas,
-                  converse com a equipe: quanto antes o apoio começa, melhor.
-                </p>
+                  <span lang={locale}>{tx(["Esta lista não é uma prova nem um diagnóstico. Ela mostra o que a maioria das crianças já faz até essa idade. Se o seu filho ainda não faz algumas coisas, converse com a equipe: quanto antes o apoio começa, melhor.","This list is neither a test nor a diagnosis. It shows what most children can do by this age. If your child is not doing some of these things, talk to the team: the sooner support begins, the better.","Esta lista no es una prueba ni un diagnóstico. Muestra lo que la mayoría de los niños ya hace a esta edad. Si tu hijo aún no hace algunas cosas, habla con el equipo: cuanto antes empiece el apoyo, mejor."])}</span></p>
               </div>
             </div>
           </div>
           <p className="nota">
-            Fonte: marcos do desenvolvimento do CDC (revisão de 2022), adaptados para linguagem simples.
-          </p>
+            <span lang={locale}>{tx(["Fonte: marcos do desenvolvimento do CDC (revisão de 2022), adaptados para linguagem simples.","Source: CDC developmental milestones (2022 revision), adapted into plain language.","Fuente: hitos del desarrollo de los CDC (revisión de 2022), adaptados a un lenguaje sencillo."])}</span></p>
         </div>
       ) : tema === 'idade' ? (
         <div className="secao">
           <div className="vazio" style={{ padding: 26 }}>
-            Use o filtro 📝 Ler para visualizar os marcos por idade.
-            <br />
+            <span lang={locale}>{tx(["Use o filtro 📝 Ler para visualizar os marcos por idade.","Use the 📝 Read filter to view age milestones.","Usa el filtro 📝 Leer para ver los hitos por edad."])}</span><br />
             <button
               type="button"
               className="btn sun sm"
               style={{ marginTop: 10 }}
               onClick={() => onChangeTipo('ler')}
             >
-              📝 Ver os marcos por idade
-            </button>
+              <span lang={locale}>{tx(["📝 Ver os marcos por idade","📝 View milestones by age","📝 Ver hitos por edad"])}</span></button>
           </div>
         </div>
       ) : (
@@ -305,12 +298,12 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
                 onClick={() => onChangeTema('idade')}
               >
                 <span className="ico" style={{ background: 'var(--card)' }}>👶</span>
-                <h3>Desenvolvimento por idade</h3>
-                <p>O que esperar em cada fase, de 1 a 10 anos.</p>
+                <h3><span lang={locale}>{tx(["Desenvolvimento por idade","Development by age","Desarrollo por edad"])}</span></h3>
+                <p><span lang={locale}>{tx(["O que esperar em cada fase, de 1 a 10 anos.","What to expect at each stage, ages 1 to 10.","Qué esperar en cada etapa, de 1 a 10 años."])}</span></p>
                 <div className="meta-inline">
-                  <span>Marcos CDC</span>
+                  <span><span lang={locale}>{tx(["Marcos CDC","CDC milestones","Hitos de los CDC"])}</span></span>
                   <span aria-hidden="true">·</span>
-                  <span>📝 Ler</span>
+                  <span><span lang={locale}>{tx(["📝 Ler","📝 Read","📝 Leer"])}</span></span>
                 </div>
               </button>
             ) : null}
@@ -366,8 +359,7 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
 
             {filtered.length === 0 && !mostraCardMarcos ? (
               <div className="vazio" style={{ padding: 26 }}>
-                Ainda não há conteúdos com esses filtros. Tente outro tema ou tipo. 🌱
-              </div>
+                <span lang={locale}>{tx(["Ainda não há conteúdos com esses filtros. Tente outro tema ou tipo. 🌱","No content matches these filters yet. Try another topic or type. 🌱","Aún no hay contenido con estos filtros. Prueba otro tema o tipo. 🌱"])}</span></div>
             ) : null}
           </div>
         </>
@@ -377,15 +369,13 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
         <div className="secao">
           <div className="widget" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ fontSize: '2rem' }}>🖍️</span>
-            <div style={{ flex: 1, minWidth: 200 }}>
-              <h3>Materiais para imprimir</h3>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h3><span lang={locale}>{tx(["Materiais para imprimir","Printable materials","Materiales para imprimir"])}</span></h3>
               <p style={{ margin: 0, color: 'var(--muted)' }}>
-                Cartões das emoções, quadro &quot;primeiro… depois…&quot; e outros, para usar com a criança.
-              </p>
+                <span lang={locale}>{tx(["Cartões das emoções, quadro &quot;primeiro… depois…&quot; e outros, para usar com a criança.","Emotion cards, first/then boards and more, to use with your child.","Tarjetas de emociones, tablero primero/después y otros recursos para usar con el niño."])}</span></p>
             </div>
             <button type="button" className="btn sun sm" onClick={() => onOpenTool('imprimir')}>
-              Abrir
-            </button>
+              <span lang={locale}>{tx(["Abrir","Open","Abrir"])}</span></button>
           </div>
         </div>
       ) : null}

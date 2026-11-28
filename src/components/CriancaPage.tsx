@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { availablePortugueseVoices, boardClip, BoardVoice, BOARD_VOICE_KEY, parseBoardVoice } from '../utils/pranchaVoices';
+import { boardClip, BoardVoice, BOARD_VOICE_KEY, parseBoardVoice } from '../utils/pranchaVoices';
 import { isRoutineStep, parseStoredArray } from '../utils/localStorage';
 import {
   ALFABETO,
@@ -24,6 +24,7 @@ import {
   TRANSP_JOGO,
 } from '../data/portalData';
 import { toolText } from '../utils/interfaceText';
+import { boardCategories, boardText, voicesForLocale } from '../utils/boardLocale';
 import { useText, usePortal } from './PortalPreferences';
 import { BrotinhoMascot } from './BrotinhoMascot';
 
@@ -104,6 +105,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
     try { return parseBoardVoice(localStorage.getItem(BOARD_VOICE_KEY)); } catch { return 'feminina'; }
   });
   const [deviceVoices, setDeviceVoices] = useState<SpeechSynthesisVoice[]>([]);
+  const [foreignVoice,setForeignVoice]=useState('');
+  useEffect(()=>{try{setForeignVoice(localStorage.getItem(BOARD_VOICE_KEY+'.'+locale)||'');}catch{setForeignVoice('');}},[locale]);
   const [boardStatus, setBoardStatus] = useState('');
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const speechRef = useRef<SpeechSynthesisUtterance | null>(null);
@@ -117,14 +120,14 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
     const synth = window.speechSynthesis;
-    const refresh = () => setDeviceVoices(availablePortugueseVoices(synth.getVoices()));
+    const refresh = () => setDeviceVoices(voicesForLocale(synth.getVoices(),locale));
     refresh(); synth.addEventListener('voiceschanged', refresh);
     return () => synth.removeEventListener('voiceschanged', refresh);
-  }, []);
+  }, [locale]);
   useEffect(() => {
-    if (activeTool !== 'prancha') { setBoardStatus(''); }
+    setBoardStatus(''); setLastSpoken('');
     return () => stopBoard();
-  }, [activeTool]);
+  }, [activeTool,locale]);
   const selectBoardVoice = (voice: BoardVoice) => {
     stopBoard(); setBoardVoice(voice); setBoardStatus('');
     try { localStorage.setItem(BOARD_VOICE_KEY, voice); } catch { /* storage optional */ }
@@ -132,9 +135,16 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   };
   const playBoard = (phrase: string) => {
     stopBoard(); const ticket = playbackId.current;
-    setLastSpoken(phrase); setBoardStatus('Reproduzindo…');
+    const spoken=boardText(phrase,locale).phrase;
+    setLastSpoken(spoken); setBoardStatus(tx(['Reproduzindo…','Playing…','Reproduciendo…']));
     const status = (message: string) => { if (ticket === playbackId.current) setBoardStatus(message); };
     const selected = boardVoice.startsWith('device:') ? deviceVoices.find(v => `device:${v.voiceURI}` === boardVoice) : undefined;
+    if(locale!=='pt-BR'){
+      const voice=deviceVoices.find(v=>v.voiceURI===foreignVoice)||deviceVoices[0];
+      if(!voice||!('speechSynthesis' in window)){status(tx(['Voz indisponível.','No voice for this language is installed. The phrase is shown above.','No hay voz instalada para este idioma. La frase aparece arriba.']));return;}
+      const u=new SpeechSynthesisUtterance(spoken);u.voice=voice;u.lang=voice.lang;u.rate=.95;speechRef.current=u;u.onend=()=>status('');u.onerror=()=>status(tx(['Áudio indisponível.','Unable to play audio.','No se pudo reproducir el audio.']));
+      try{window.speechSynthesis.speak(u);}catch{status(tx(['Áudio indisponível.','Unable to play audio.','No se pudo reproducir el audio.']));}return;
+    }
     const playLocal = (voice: 'feminina' | 'masculina') => {
       const clip = boardClip(voice, phrase);
       if (!clip) { status('Áudio indisponível para esta frase.'); return; }
@@ -240,7 +250,11 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   const canvasDrawRef = useRef<HTMLCanvasElement | null>(null);
   const [drawColor, setDrawColor] = useState('#FF5A5A');
   const isDrawingRef = useRef(false);
+  const [cursor,setCursor]=useState({x:320,y:160});
+  const [penDown,setPenDown]=useState(false);
+  const moveDraw=(dx:number,dy:number)=>{const next={x:Math.max(0,Math.min(640,cursor.x+dx)),y:Math.max(0,Math.min(320,cursor.y+dy))};const ctx=canvasDrawRef.current?.getContext('2d');if(ctx&&penDown){ctx.strokeStyle=drawColor;ctx.lineWidth=8;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(cursor.x,cursor.y);ctx.lineTo(next.x,next.y);ctx.stroke();}setCursor(next);};
 
+  useEffect(()=>{return()=>{try{window.speechSynthesis?.cancel();}catch{/* unavailable */}setTimerRunning(false);setRespRunning(false);if(audioNodeRef.current){audioNodeRef.current.stop();audioNodeRef.current=null;}setActiveSound(null);setSoundTimerMin(0);};},[activeTool]);
   // Persist rotina
   useEffect(() => {
     try {
@@ -659,18 +673,15 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   }, [miniGame, quizRound]);
 
   const handleQuizOption = (key: string) => {
-    if (!activeQuizData) return;
+    if (!activeQuizData || quizFeedback?.startsWith('🌟')) return;
     if (key === activeQuizData.answer) {
       playTone(660, 0.25);
       speakPt('Muito bem! Você acertou!');
-      setQuizFeedback('🌟 Muito bem! Você acertou!');
-      setTimeout(() => {
-        setQuizFeedback(null);
-        setQuizRound((p) => p + 1);
-      }, 900);
+      setQuizFeedback(tx(['🌟 Muito bem! Você acertou!','🌟 Well done! Correct!','🌟 ¡Muy bien! ¡Acertaste!']));
+
     } else {
       playTone(240, 0.2);
-      setQuizFeedback('💛 Quase! Tente outro cartão.');
+      setQuizFeedback(tx(['💛 Quase! Tente outro cartão.','💛 Almost! Try another card.','💛 ¡Casi! Prueba otra tarjeta.']));
     }
   };
 
@@ -708,7 +719,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
   const currentMeta = FERRAMENTAS.find((f) => f.id === activeTool);
 
   return (
-    <section className="page" ref={toolRef} aria-label={currentMeta?.t || 'Ferramenta infantil'}>
+    <section className="page" ref={toolRef} aria-label={currentMeta?tx(toolText[currentMeta.id].title):tx(["Ferramenta infantil","Child tool","Herramienta infantil"])}>
       <div className="voltar-bar">
         <button type="button" className="btn sm" onClick={() => onSelectTool(null)}>
           {tx(["← Todas as ferramentas","← All tools","← Todas las herramientas"])}
@@ -723,27 +734,27 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
 
       {/* 1. Prancha de Comunicação */}
       {activeTool === 'prancha' && (
-        <div className="widget">
+        <div className="widget" lang={locale}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
             <div>
               <h3 lang={locale}>🗣️ {tx(toolText.prancha.title)}</h3>
-              <p className="sub" lang={locale} style={{ margin: 0 }}>{tx(["Toque em um cartão para falar em voz alta.","Tap a card to speak aloud (Portuguese).","Toca una tarjeta para hablar en voz alta (portugués)."] )}</p>
+              <p className="sub" lang={locale} style={{ margin: 0 }}>{tx(["Toque em um cartão para falar em voz alta.","Tap a card to speak aloud.","Toca una tarjeta para hablar en voz alta."] )}</p>
             </div>
 
           </div>
 
           <div style={{ margin: '14px 0', display: 'grid', gap: 8, justifyItems: 'center' }}>
             <b id="board-voice-label" lang={locale}>{tx(["Voz da prancha","Board voice","Voz del tablero"])}</b>
-            <div className="chips" role="group" aria-labelledby="board-voice-label" style={{ justifyContent: 'center' }}>
+            {locale==='pt-BR' && <div className="chips" role="group" aria-labelledby="board-voice-label" style={{ justifyContent: 'center' }}>
               <button type="button" className="chip" aria-pressed={boardVoice === 'feminina'} onClick={() => selectBoardVoice('feminina')} lang={locale}>👩 {tx(["Feminina","Female","Femenina"])}</button>
               <button type="button" className="chip" aria-pressed={boardVoice === 'masculina'} onClick={() => selectBoardVoice('masculina')} lang={locale}>👨 {tx(["Masculina","Male","Masculina"])}</button>
-            </div>
-            <label htmlFor="board-device-voice" lang={locale}>{tx(["Outras vozes em português","Other Portuguese voices","Otras voces en portugués"])}</label>
-            <select id="board-device-voice" value={deviceVoices.some(v => `device:${v.voiceURI}` === boardVoice) ? boardVoice : ''} onChange={e => selectBoardVoice(e.target.value ? parseBoardVoice(e.target.value) : 'feminina')} style={{maxWidth: '100%', minWidth: 0, padding: '9px 12px', border: '1px solid var(--line)', borderRadius: 12, background: 'var(--card)', color: 'var(--ink)'}}>
+            </div>}
+            <label htmlFor="board-device-voice" lang={locale}>{tx(["Outras vozes em português","Device voices in English","Voces del dispositivo en español"])}</label>
+            <select id="board-device-voice" value={locale==='pt-BR'?(deviceVoices.some(v=>`device:${v.voiceURI}`===boardVoice)?boardVoice:''):(deviceVoices.some(v=>v.voiceURI===foreignVoice)?`device:${foreignVoice}`:'')} onChange={e=>{if(locale==='pt-BR')selectBoardVoice(e.target.value?parseBoardVoice(e.target.value):'feminina');else{stopBoard();const v=e.target.value.replace(/^device:/,'');setForeignVoice(v);try{localStorage.setItem(BOARD_VOICE_KEY+'.'+locale,v);}catch{/* optional */}}}} style={{maxWidth: '100%', minWidth: 0, padding: '9px 12px', border: '1px solid var(--line)', borderRadius: 12, background: 'var(--card)', color: 'var(--ink)'}}>
               <option value="">{deviceVoices.length ? tx(['Escolher voz do dispositivo','Select device voice','Elegir voz del dispositivo']) : tx(['Nenhuma outra voz disponível','No other voices available','No hay otras voces disponibles'])}</option>
-              {deviceVoices.map(v => <option key={v.voiceURI} value={`device:${v.voiceURI}`}>{v.name} ({v.lang}){v.localService ? '' : ' · serviço online'}</option>)}
+              {deviceVoices.map(v => <option key={v.voiceURI} value={`device:${v.voiceURI}`}>{v.name} ({v.lang}){v.localService ? '' : tx([' · serviço online',' · online service',' · servicio en línea'])}</option>)}
             </select>
-            <p className="sub" style={{margin: 0, textAlign: 'center'}}>Feminina e masculina são vozes sintetizadas em português brasileiro, disponíveis sem serviço externo. Outras vozes dependem do dispositivo; algumas podem usar a internet.</p>
+            <p className="sub" style={{margin: 0, textAlign: 'center'}}>{tx(['Feminina e masculina são vozes sintetizadas em português brasileiro, disponíveis sem serviço externo. Outras vozes dependem do dispositivo; algumas podem usar a internet.','English audio uses voices available on your device. If no voice is installed, the written phrase remains available. Some voices may use the internet.','El audio en español usa las voces disponibles en tu dispositivo. Si no hay una voz instalada, la frase escrita sigue disponible. Algunas voces pueden usar internet.'])}</p>
             <div className="btns" style={{justifyContent: 'center', marginTop: 0}}>
               <button type="button" className="btn ghost sm" onClick={() => playBoard('Quero água')} lang={locale}>🔊 {tx(["Testar voz","Test voice","Probar voz"])}</button>
               <button type="button" className="btn ghost sm" onClick={() => { stopBoard(); setBoardStatus(''); }} lang={locale}>⏹ {tx(["Parar áudio","Stop audio","Detener audio"])}</button>
@@ -759,14 +770,14 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 aria-pressed={pranchaCat === cat.id}
                 onClick={() => setPranchaCat(cat.id)}
               >
-                {cat.e} {cat.nome}
+                {cat.e} {tx(boardCategories[cat.id])}
               </button>
             ))}
           </div>
 
           {lastSpoken ? (
-            <div className="dica" style={{ marginTop: 0 }}>
-              🔊 Última frase: &quot;{lastSpoken}&quot;
+            <div className="dica" role="status" style={{ marginTop: 0 }}>
+              {tx(["🔊 Última frase:","🔊 Last phrase:","🔊 Última frase:"])} &quot;{lastSpoken}&quot;
             </div>
           ) : null}
 
@@ -786,21 +797,21 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     playBoard(fala);
                   }}
                 >
-                  <span className="pe">{em}</span>
-                  <span className="pt">{label}</span>
+                  <span className="pe" aria-hidden="true">{em}</span>
+                  <span className="pt">{boardText(fala,locale).label}</span>
                 </button>
               );
             })}
           </div>
-          <p className="dica" style={{marginTop: 14}}>💛 Para as famílias: a prancha ajuda a criança a expressar necessidades, sentimentos e escolhas. Modelem o uso apontando o cartão e dizendo a frase, respeitem o tempo da criança e valorizem suas tentativas de comunicação.</p>
+          <p className="dica" style={{marginTop: 14}}>{tx(['💛 Para as famílias: a prancha ajuda a criança a expressar necessidades, sentimentos e escolhas. Modelem o uso apontando o cartão e dizendo a frase, respeitem o tempo da criança e valorizem suas tentativas de comunicação.','💛 For families: the board helps children express needs, feelings and choices. Model its use by pointing to a card and saying the phrase. Respect the child’s pace and value their attempts to communicate.','💛 Para las familias: el tablero ayuda a los niños a expresar necesidades, sentimientos y elecciones. Modelen su uso señalando una tarjeta y diciendo la frase. Respeten el ritmo del niño y valoren sus intentos de comunicación.'])}</p>
         </div>
       )}
 
       {/* 2. Timer Visual */}
       {activeTool === 'timer' && (
         <div className="widget">
-          <h3>⏳ Timer visual</h3>
-          <p className="sub">Mostra o tempo acabando aos poucos — ótimo para avisar trocas de atividade ou hora de desligar as telas.</p>
+          <h3><span lang={locale}>{tx(["⏳ Timer visual","⏳ Visual timer","⏳ Temporizador visual"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Mostra o tempo acabando aos poucos — ótimo para avisar trocas de atividade ou hora de desligar as telas.","Shows time gradually running out, useful for preparing transitions or turning off screens.","Muestra cómo se agota el tiempo poco a poco, útil para avisar de cambios de actividad o apagar las pantallas."])}</span></p>
 
           <div className="chips" style={{ justifyContent: 'center', marginBottom: 12 }}>
             {[1, 2, 3, 5, 10, 15].map((min) => (
@@ -824,8 +835,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
           {timerDone ? (
             <div style={{ textAlign: 'center', padding: '18px 0' }}>
               <BrotinhoMascot width={140} />
-              <h2 style={{ marginTop: 10 }}>🎉 O tempo acabou!</h2>
-              <p style={{ color: 'var(--muted)' }}>Hora combinada concluída com sucesso.</p>
+              <h2 style={{ marginTop: 10 }}><span lang={locale}>{tx(["🎉 O tempo acabou!","🎉 Time is up!","🎉 ¡Se acabó el tiempo!"])}</span></h2>
+              <p style={{ color: 'var(--muted)' }}><span lang={locale}>{tx(["Hora combinada concluída com sucesso.","The agreed time has finished.","El tiempo acordado ha terminado."])}</span></p>
               <button
                 type="button"
                 className="btn mint"
@@ -834,8 +845,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   setTimerLeft(timerTotal);
                 }}
               >
-                ↺ Recomeçar
-              </button>
+                <span lang={locale}>{tx(["↺ Recomeçar","↺ Start again","↺ Empezar de nuevo"])}</span></button>
             </div>
           ) : (
             <div className="timer">
@@ -868,7 +878,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   className={`btn ${timerRunning ? 'sun' : 'mint'}`}
                   onClick={() => setTimerRunning((r) => !r)}
                 >
-                  {timerRunning ? '⏸ Pausar' : '▶ Iniciar'}
+                  <span lang={locale}>{timerRunning?tx(['⏸ Pausar','⏸ Pause','⏸ Pausar']):tx(['▶ Iniciar','▶ Start','▶ Iniciar'])}</span>
                 </button>
                 <button
                   type="button"
@@ -878,8 +888,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     setTimerLeft(timerTotal);
                   }}
                 >
-                  ↺ Zerar
-                </button>
+                  <span lang={locale}>{tx(["↺ Zerar","↺ Reset","↺ Reiniciar"])}</span></button>
               </div>
             </div>
           )}
@@ -889,8 +898,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 3. Histórias Sociais */}
       {activeTool === 'historias' && (
         <div className="widget">
-          <h3>📖 Histórias sociais</h3>
-          <p className="sub">Textos curtos com figuras para preparar a criança para situações novas.</p>
+          <h3><span lang={locale}>{tx(["📖 Histórias sociais","📖 Social stories","📖 Historias sociales"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Textos curtos com figuras para preparar a criança para situações novas.","Short texts with pictures to prepare children for new situations.","Textos breves con imágenes para preparar a los niños para situaciones nuevas."])}</span></p>
 
           <div className="chips" style={{ marginBottom: 16 }}>
             {HISTORIAS.map((h) => (
@@ -921,7 +930,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
               <span>{currentStory.titulo}</span>
               <span>·</span>
               <span>
-                Quadro {histSlide + 1} de {currentStory.q.length}
+                <span lang={locale}>{tx(["Quadro","Frame","Viñeta"])}</span>{histSlide + 1} <span lang={locale}>{tx(["de","of","de"])}</span>{currentStory.q.length}
               </span>
             </div>
             <div style={{ fontSize: '4rem', margin: '10px 0' }}>
@@ -937,23 +946,20 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 disabled={histSlide === 0}
                 onClick={() => setHistSlide((s) => Math.max(0, s - 1))}
               >
-                ← Anterior
-              </button>
+                <span lang={locale}>{tx(["← Anterior","← Previous","← Anterior"])}</span></button>
               <button
                 type="button"
                 className="btn lav sm"
                 onClick={() => speakPt(currentStory.q[histSlide]?.[1] || '')}
               >
-                🔊 Ouvir quadro
-              </button>
+                <span lang={locale}>{tx(["🔊 Ouvir quadro","🔊 Listen to frame (Portuguese)","🔊 Escuchar viñeta (portugués)"])}</span></button>
               <button
                 type="button"
                 className="btn coral sm"
                 disabled={histSlide >= currentStory.q.length - 1}
                 onClick={() => setHistSlide((s) => Math.min(currentStory.q.length - 1, s + 1))}
               >
-                Próximo →
-              </button>
+                <span lang={locale}>{tx(["Próximo →","Next →","Siguiente →"])}</span></button>
             </div>
           </div>
         </div>
@@ -962,8 +968,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 4. Rotina Visual */}
       {activeTool === 'rotina' && (
         <div className="widget">
-          <h3>🗓️ Rotina visual</h3>
-          <p className="sub">Toque nos cartões abaixo para adicionar à rotina do dia. Toque em um item da lista para marcar como feito.</p>
+          <h3><span lang={locale}>{tx(["🗓️ Rotina visual","🗓️ Visual routine","🗓️ Rutina visual"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Toque nos cartões abaixo para adicionar à rotina do dia. Toque em um item da lista para marcar como feito.","Tap the cards below to add to the daily routine. Tap a list item to mark it done.","Toca las tarjetas para añadirlas a la rutina diaria. Toca un elemento de la lista para marcarlo como hecho."])}</span></p>
 
           <div className="rot-paleta">
             {PASSOS_ROTINA.map(([em, label]) => (
@@ -989,7 +995,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
               type="text"
               value={customRotText}
               onChange={(e) => setCustomRotText(e.target.value)}
-              aria-label="Passo personalizado da rotina" placeholder="Ou digite um passo personalizado..."
+              aria-label={tx(["Passo personalizado da rotina","Custom routine step","Paso personalizado de la rutina"])} placeholder={tx(["Ou digite um passo personalizado...","Or enter a custom step...","O escribe un paso personalizado..."])}
             />
             <button
               type="button"
@@ -1003,15 +1009,14 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 setCustomRotText('');
               }}
             >
-              + Adicionar
-            </button>
+              <span lang={locale}>{tx(["+ Adicionar","+ Add","+ Añadir"])}</span></button>
           </div>
 
           <div className="rot-lista">
             {rotina.map((item, idx) => (
               <div key={item.id} className={`rot-item ${item.done ? 'ok' : ''}`}>
                 <button type="button" className="routine-toggle" aria-pressed={!!item.done} onClick={()=>setRotina(prev=>prev.map(x=>x.id===item.id?{...x,done:!x.done}:x))}>
-                  <span className="n">{idx+1}</span><span className="em" aria-hidden="true">{item.e}</span><span className="lb">{item.t}</span><span>{item.done?'Concluído':'Marcar como concluído'}</span>
+                  <span className="n">{idx+1}</span><span className="em" aria-hidden="true">{item.e}</span><span className="lb">{item.t}</span><span><span lang={locale}>{item.done?tx(['Concluído','Done','Completado']):tx(['Marcar como concluído','Mark done','Marcar como completado'])}</span></span>
                 </button>
                 <div className="ctr">
                   <button type="button" disabled={idx===0} aria-label={`Mover para esquerda: ${item.t}`} onClick={()=>{if(idx===0)return;const copy=[...rotina];[copy[idx-1],copy[idx]]=[copy[idx],copy[idx-1]];setRotina(copy);}}>←</button>
@@ -1024,15 +1029,13 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
 
           <div className="btns" style={{ marginTop: 16 }}>
             <button type="button" className="btn mint sm" onClick={baixarRotinaPng}>
-              📥 Baixar rotina como imagem
-            </button>
+              <span lang={locale}>{tx(["📥 Baixar rotina como imagem","📥 Download routine as image","📥 Descargar rutina como imagen"])}</span></button>
             <button
               type="button"
               className="btn ghost sm"
               onClick={() => setRotina(DEFAULT_ROTINA)}
             >
-              ↺ Restaurar padrão
-            </button>
+              <span lang={locale}>{tx(["↺ Restaurar padrão","↺ Restore defaults","↺ Restaurar valores iniciales"])}</span></button>
           </div>
         </div>
       )}
@@ -1040,8 +1043,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 5. Termômetro das Emoções */}
       {activeTool === 'emocoes' && (
         <div className="widget">
-          <h3>🌡️ Termômetro das emoções</h3>
-          <p className="sub">Qual carinha mostra como você está agora?</p>
+          <h3><span lang={locale}>{tx(["🌡️ Termômetro das emoções","🌡️ Emotion thermometer","🌡️ Termómetro de las emociones"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Qual carinha mostra como você está agora?","Which face shows how you feel now?","¿Qué cara muestra cómo te sientes ahora?"])}</span></p>
           <div className="emocoes">
             {EMOCOES.map((em, idx) => (
               <button
@@ -1068,15 +1071,15 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   {em.e} {em.nome}
                 </h4>
                 <p style={{ margin: '4px 0' }}>
-                  <b>No corpo:</b> {em.corpo}
+                  <b><span lang={locale}>{tx(["No corpo:","In the body:","En el cuerpo:"])}</span></b> {em.corpo}
                 </p>
-                <b>Como ajudar:</b>
+                <b><span lang={locale}>{tx(["Como ajudar:","How to help:","Cómo ayudar:"])}</span></b>
                 <ul>
                   {em.ajuda.map((a, i) => (
                     <li key={i}>{a}</li>
                   ))}
                 </ul>
-                <div className="frase">💬 Dica de frase: {em.frase}</div>
+                <div className="frase"><span lang={locale}>{tx(["💬 Dica de frase:","💬 Suggested phrase:","💬 Frase sugerida:"])}</span>{em.frase}</div>
               </div>
             );
           })()}
@@ -1086,18 +1089,18 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 6. Respire com o Brotinho */}
       {activeTool === 'respirar' && (
         <div className="widget">
-          <h3>🌬️ Respire com o Brotinho</h3>
-          <p className="sub">Puxe o ar devagar cheirando a flor 🌸 e solte soprando a vela 🕯️.</p>
+          <h3><span lang={locale}>{tx(["🌬️ Respire com o Brotinho","🌬️ Breathe with Brotinho","🌬️ Respira con Brotinho"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Puxe o ar devagar cheirando a flor 🌸 e solte soprando a vela 🕯️.","Breathe in slowly as if smelling a flower 🌸 and breathe out as if blowing out a candle 🕯️.","Inhala despacio como si olieras una flor 🌸 y exhala como si soplaras una vela 🕯️."])}</span></p>
           <div className="resp">
-            <div className={`bola ${respRunning && respPhase === 'in' ? 'in' : ''}`}>
+            <div lang={locale} className={`bola ${respRunning && respPhase === 'in' ? 'in' : ''}`}>
               {!respRunning
-                ? 'Toque abaixo para começar'
+                ? tx(['Toque abaixo para começar','Tap below to begin','Toca abajo para empezar'])
                 : respPhase === 'in'
-                  ? 'Cheire a flor 🌸 (Puxe o ar)'
-                  : 'Sopre a vela 🕯️ (Solte o ar)'}
+                  ? tx(['Cheire a flor 🌸 (Puxe o ar)','Smell the flower 🌸 (Breathe in)','Huele la flor 🌸 (Inhala)'])
+                  : tx(['Sopre a vela 🕯️ (Solte o ar)','Blow out the candle 🕯️ (Breathe out)','Sopla la vela 🕯️ (Exhala)'])}
             </div>
             {respRunning ? (
-              <span className="tag">Ciclo {respCycle} de 5</span>
+              <span className="tag"><span lang={locale}>{tx(["Ciclo","Cycle","Ciclo"])}</span>{respCycle} <span lang={locale}>{tx(["de 5","of 5","de 5"])}</span></span>
             ) : null}
             <div className="btns" style={{ justifyContent: 'center' }}>
               <button
@@ -1105,7 +1108,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 className={`btn ${respRunning ? 'coral' : 'sky'}`}
                 onClick={() => setRespRunning((r) => !r)}
               >
-                {respRunning ? '⏹ Parar respiração' : '▶ Começar (5 ciclos)'}
+                <span lang={locale}>{respRunning?tx(['⏹ Parar respiração','⏹ Stop breathing exercise','⏹ Detener respiración']):tx(['▶ Começar (5 ciclos)','▶ Start (5 cycles)','▶ Empezar (5 ciclos)'])}</span>
               </button>
             </div>
           </div>
@@ -1115,8 +1118,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 7. Sons para Acalmar */}
       {activeTool === 'sons' && (
         <div className="widget">
-          <h3>🌙 Sons para acalmar</h3>
-          <p className="sub">Sons contínuos gerados no aparelho — sem propaganda e sem telas piscando.</p>
+          <h3><span lang={locale}>{tx(["🌙 Sons para acalmar","🌙 Calming sounds","🌙 Sonidos para calmar"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Sons contínuos gerados no aparelho — sem propaganda e sem telas piscando.","Continuous sounds generated on your device, without ads or flashing screens.","Sonidos continuos generados en el dispositivo, sin anuncios ni pantallas parpadeantes."])}</span></p>
 
           <div className="sgrade">
             {SONS.map((s) => (
@@ -1130,7 +1133,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 <span style={{ fontSize: '2.2rem' }}>{s.e}</span>
                 <span>{s.nome}</span>
                 <small style={{ color: 'var(--muted)' }}>
-                  {activeSound === s.id ? '🔊 Tocando' : 'Tocar'}
+                  <span lang={locale}>{activeSound===s.id?tx(['🔊 Tocando','🔊 Playing','🔊 Reproduciendo']):tx(['Tocar','Play','Reproducir'])}</span>
                 </small>
               </button>
             ))}
@@ -1138,8 +1141,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
             <label style={{ fontWeight: 800, fontSize: '0.9rem', display: 'flex', gap: 8, alignItems: 'center' }}>
-              🔉 Volume:
-              <input
+              <span lang={locale}>{tx(["🔉 Volume:","🔉 Volume:","🔉 Volumen:"])}</span><input
                 type="range"
                 min={0.1}
                 max={1}
@@ -1157,7 +1159,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   aria-pressed={soundTimerMin === m}
                   onClick={() => setSoundTimerMin(m)}
                 >
-                  {m === 0 ? 'Sem timer' : `Desligar em ${m} min`}
+                  <span lang={locale}>{m===0?tx(['Sem timer','No timer','Sin temporizador']):tx([`Desligar em ${m} min`,`Stop in ${m} min`,`Apagar en ${m} min`])}</span>
                 </button>
               ))}
             </div>
@@ -1168,8 +1170,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 8. Joguinhos */}
       {activeTool === 'jogos' && (
         <div className="widget">
-          <h3>🎮 Joguinhos educativos</h3>
-          <p className="sub">Escolha um joguinho simples e sem propaganda para explorar juntos.</p>
+          <h3><span lang={locale}>{tx(["🎮 Joguinhos educativos","🎮 Educational games","🎮 Juegos educativos"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Escolha um joguinho simples e sem propaganda para explorar juntos.","Choose a simple, ad-free game to explore together.","Elige un juego sencillo y sin anuncios para explorar juntos."])}</span></p>
 
           <div className="chips" style={{ marginBottom: 14 }}>
             {(
@@ -1227,13 +1229,12 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 style={{ marginTop: 8 }}
                 onClick={() => speakPt(activeQuizData.voice)}
               >
-                🔊 Ouvir pergunta
-              </button>
+                <span lang={locale}>{tx(["🔊 Ouvir pergunta","🔊 Listen to question","🔊 Escuchar pregunta"])}</span></button>
 
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%,120px), 1fr))',
                   gap: 12,
                   marginTop: 16,
                 }}
@@ -1261,8 +1262,9 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 ))}
               </div>
               {quizFeedback ? (
-                <div className="dica" role="status" style={{ marginBottom: 0 }}>
+                <div className="dica" role="status" lang={locale} style={{ marginBottom: 0 }}>
                   {quizFeedback}
+                  {quizFeedback.startsWith('🌟')&&<button className="btn ghost sm" type="button" onClick={()=>{setQuizFeedback(null);setQuizRound(v=>v+1);}} lang={locale}>{tx(["Próxima pergunta","Next question","Siguiente pregunta"])}</button>}
                 </div>
               ) : null}
             </div>
@@ -1270,7 +1272,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
 
           {miniGame === 'memoria' && (
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+              <div className="game-grid">
                 {memCards.map((card, idx) => (
                   <button
                     key={card.id}
@@ -1288,24 +1290,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                       const openNext = [...memOpen, idx];
                       setMemCards(next);
                       setMemOpen(openNext);
-                      if (openNext.length === 2) {
-                        const [i1, i2] = openNext;
-                        if (next[i1].e === next[i2].e) {
-                          playTone(680, 0.25);
-                          setTimeout(() => {
-                            setMemCards((curr) =>
-                              curr.map((c, i) => (i === i1 || i === i2 ? { ...c, matched: true } : c))
-                            );
-                            setMemOpen([]);
-                          }, 350);
-                        } else {
-                          setTimeout(() => {
-                            setMemCards((curr) =>
-                              curr.map((c, i) => (i === i1 || i === i2 ? { ...c, flipped: false } : c))
-                            );
-                            setMemOpen([]);
-                          }, 700);
-                        }
+                      if(openNext.length===2 && next[openNext[0]].e===next[openNext[1]].e){
+                        playTone(680,0.25);setMemCards(next.map((c,i)=>openNext.includes(i)?{...c,matched:true}:c));setMemOpen([]);
                       }
                     }}
                   >
@@ -1314,6 +1300,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 ))}
               </div>
               <div className="btns">
+                {memOpen.length===2&&<button type="button" className="btn ghost sm" onClick={()=>{setMemCards(curr=>curr.map((c,i)=>memOpen.includes(i)?{...c,flipped:false}:c));setMemOpen([]);}} lang={locale}>{tx(['Virar cartas e continuar','Turn cards over and continue','Dar vuelta a las cartas y continuar'])}</button>}
                 <button
                   type="button"
                   className="btn lav sm"
@@ -1327,16 +1314,15 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     setMemOpen([]);
                   }}
                 >
-                  ↺ Embaralhar
-                </button>
+                  <span lang={locale}>{tx(["↺ Embaralhar","↺ Shuffle","↺ Barajar"])}</span></button>
               </div>
             </div>
           )}
 
           {miniGame === 'bolhas' && (
             <div style={{ textAlign: 'center' }}>
-              <p className="sub">Toque para estourar as bolhas na ordem!</p>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+              <p className="sub"><span lang={locale}>{tx(["Toque para estourar as bolhas na ordem!","Tap the bubbles in order!","¡Toca las burbujas en orden!"])}</span></p>
+              <div className="game-grid">
                 {bolhas.map((b) => (
                   <button
                     key={b.id}
@@ -1378,15 +1364,14 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     )
                   }
                 >
-                  🫧 Encher mais bolhas
-                </button>
+                  <span lang={locale}>{tx(["🫧 Encher mais bolhas","🫧 Fill more bubbles","🫧 Llenar más burbujas"])}</span></button>
               </div>
             </div>
           )}
 
           {miniGame === 'sequencia' && (
             <div style={{ textAlign: 'center' }}>
-              <p className="sub">Toque em Ouvir sequência e depois repita as cores!</p>
+              <p className="sub"><span lang={locale}>{tx(["Toque em Ouvir sequência e depois repita as cores!","Tap Listen to the sequence, then repeat the colors!","¡Toca Escuchar secuencia y después repite los colores!"])}</span></p>
               <button
                 type="button"
                 className="btn lav sm"
@@ -1401,9 +1386,9 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   });
                 }}
               >
-                ▶ Ouvir sequência ({seqTarget.length} notas)
-              </button>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 14 }}>
+                <span lang={locale}>{tx(["▶ Ouvir sequência (","▶ Listen to sequence (","▶ Escuchar secuencia ("])}</span>{seqTarget.length} <span lang={locale}>{tx(["notas)","notes)","notas)"])}</span></button>
+              <details lang={locale}><summary>{tx(['Ver sequência sem limite de tempo','View sequence without a time limit','Ver secuencia sin límite de tiempo'])}</summary><p lang="pt-BR">{seqTarget.map(pad=>CORES_JOGO[pad][0]).join(' · ')}</p></details>
+              <div className="game-grid" style={{marginTop:14}}>
                 {[0, 1, 2, 3].map((pad) => (
                   <button
                     key={pad}
@@ -1464,12 +1449,18 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     ctx?.clearRect(0, 0, c.width, c.height);
                   }}
                 >
-                  🧹 Limpar
-                </button>
+                  <span lang={locale}>{tx(["🧹 Limpar","🧹 Clear","🧹 Limpiar"])}</span></button>
               </div>
+              <p className="sub" lang={locale}>{tx(['Use o toque, mouse ou as setas. Espaço alterna entre mover e desenhar.','Use touch, mouse or arrow keys. Space toggles moving and drawing.','Usa el tacto, el ratón o las flechas. Espacio alterna entre mover y dibujar.'])}</p>
+              <div className="btns" lang={locale}>
+                <button type="button" className="btn ghost sm" aria-pressed={penDown} onClick={()=>setPenDown(v=>!v)}>{tx(['Lápis','Pen','Lápiz'])}: {penDown?tx(['ativo','down','activo']):tx(['levantado','up','levantado'])}</button>
+                {([['↑',0,-10],['←',-10,0],['↓',0,10],['→',10,0]] as const).map(([arrow,dx,dy])=><button key={arrow} className="btn ghost sm" type="button" aria-label={arrow==='↑'?tx(['Mover para cima','Move up','Mover arriba']):arrow==='↓'?tx(['Mover para baixo','Move down','Mover abajo']):arrow==='←'?tx(['Mover para a esquerda','Move left','Mover a la izquierda']):tx(['Mover para a direita','Move right','Mover a la derecha'])} onClick={()=>moveDraw(dx,dy)}>{arrow}</button>)}
+              </div>
+              <p role="status" lang={locale}>{tx(['Posição do lápis','Pen position','Posición del lápiz'])}: {cursor.x}, {cursor.y}</p>
               <canvas
                 ref={canvasDrawRef}
-                aria-label="Área de desenho livre (toque ou ponteiro)" role="img"
+                aria-label={tx(["Desenho livre. Use as setas e a barra de espaço para desenhar.","Free drawing. Use arrow keys and Space to draw.","Dibujo libre. Usa las flechas y la barra espaciadora para dibujar."])} role="img" tabIndex={0}
+                onKeyDown={e=>{const d:Record<string,[number,number]>={ArrowUp:[0,-10],ArrowDown:[0,10],ArrowLeft:[-10,0],ArrowRight:[10,0]};if(d[e.key]){e.preventDefault();moveDraw(...d[e.key]);}else if(e.key===' '){e.preventDefault();setPenDown(v=>!v);}}}
                 width={640}
                 height={320}
                 style={{
@@ -1512,7 +1503,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
           )}
 
           {miniGame === 'piano' && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8 }}>
+            <div className="game-grid">
               {[
                 ['Dó', 261.63, '#FF5A5A'],
                 ['Ré', 293.66, '#FF9F43'],
@@ -1545,10 +1536,9 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 9. Mito ou Verdade */}
       {activeTool === 'mitos' && (
         <div className="widget">
-          <h3>🤔 Mito ou verdade?</h3>
+          <h3><span lang={locale}>{tx(["🤔 Mito ou verdade?","🤔 Myth or fact?","🤔 ¿Mito o verdad?"])}</span></h3>
           <p className="sub">
-            Toque nos cartões para virar e descobrir ({Object.keys(flippedMitos).length} de {MITOS.length} descobertos).
-          </p>
+            <span lang={locale}>{tx(["Toque nos cartões para virar e descobrir (","Tap the cards to reveal (","Toca las tarjetas para descubrir ("])}</span>{Object.keys(flippedMitos).length} <span lang={locale}>{tx(["de","of","de"])}</span>{MITOS.length} <span lang={locale}>{tx(["descobertos).","revealed).","descubiertas)."])}</span></p>
           <div className="mitos">
             {MITOS.map((m, idx) => {
               const flipped = !!flippedMitos[idx];
@@ -1562,10 +1552,10 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   <div className="in">
                     <div className="fr">
                       <span>{m.t}</span>
-                      <small>Toque para descobrir ↻</small>
+                      <small><span lang={locale}>{tx(["Toque para descobrir ↻","Tap to reveal ↻","Toca para descubrir ↻"])}</span></small>
                     </div>
                     <div className={`vs ${m.v ? 'verdade' : 'mito'}`}>
-                      <b>{m.v ? '✔ Verdade!' : '✖ Mito!'}</b>
+                      <b><span lang={locale}>{m.v?tx(['✔ Verdade!','✔ Fact!','✔ ¡Verdad!']):tx(['✖ Mito!','✖ Myth!','✖ ¡Mito!'])}</span></b>
                       <span>{m.x}</span>
                     </div>
                   </div>
@@ -1580,7 +1570,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {activeTool === 'brincadeiras' && (
         <div style={{ display: 'grid', gap: 18 }}>
           <div className="roleta">
-            <span className="tag" style={{ background: 'var(--card)' }}>🎡 Roleta do brincar sem tela</span>
+            <span className="tag" style={{ background: 'var(--card)' }}><span lang={locale}>{tx(["🎡 Roleta do brincar sem tela","🎡 Screen-free activity wheel","🎡 Ruleta de juegos sin pantallas"])}</span></span>
             <div className="disp">
               <span>{BRINCADEIRAS[roletaIdx].e}</span>
               <span>{BRINCADEIRAS[roletaIdx].nome}</span>
@@ -1589,7 +1579,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
             <div className="meta-inline" style={{ justifyContent: 'center' }}>
               <span>{BRINCADEIRAS[roletaIdx].area}</span>
               <span>·</span>
-              <span>Material: {BRINCADEIRAS[roletaIdx].mat}</span>
+              <span><span lang={locale}>{tx(["Material:","Materials:","Material:"])}</span>{BRINCADEIRAS[roletaIdx].mat}</span>
             </div>
             <button
               type="button"
@@ -1608,12 +1598,11 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                 }, 80);
               }}
             >
-              🎲 Sortear brincadeira
-            </button>
+              <span lang={locale}>{tx(["🎲 Sortear brincadeira","🎲 Pick an activity","🎲 Elegir un juego"])}</span></button>
           </div>
 
           <div className="widget">
-            <h3>Todas as brincadeiras ({filteredBrincadeiras.length})</h3>
+            <h3><span lang={locale}>{tx(["Todas as brincadeiras (","All activities (","Todos los juegos ("])}</span>{filteredBrincadeiras.length})</h3>
             <div className="chips" style={{ margin: '10px 0 14px' }}>
               {(
                 [
@@ -1643,9 +1632,9 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                   </span>
                 </summary>
                 <div className="r">
-                  <p><b>Como brincar:</b> {b.como}</p>
-                  <p><b>Material:</b> {b.mat}</p>
-                  <p><b>Desenvolve:</b> {b.obj}</p>
+                  <p><b><span lang={locale}>{tx(["Como brincar:","How to play:","Cómo jugar:"])}</span></b> {b.como}</p>
+                  <p><b><span lang={locale}>{tx(["Material:","Materials:","Material:"])}</span></b> {b.mat}</p>
+                  <p><b><span lang={locale}>{tx(["Desenvolve:","Develops:","Desarrolla:"])}</span></b> {b.obj}</p>
                 </div>
               </details>
             ))}
@@ -1656,8 +1645,8 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {/* 11. Materiais para imprimir */}
       {activeTool === 'imprimir' && (
         <div className="widget">
-          <h3>🖍️ Materiais para imprimir</h3>
-          <p className="sub">Toque em baixar para gerar a folha pronta para impressão A4.</p>
+          <h3><span lang={locale}>{tx(["🖍️ Materiais para imprimir","🖍️ Printable materials","🖍️ Materiales para imprimir"])}</span></h3>
+          <p className="sub"><span lang={locale}>{tx(["Toque em baixar para gerar a folha pronta para impressão A4.","Tap download to generate a sheet ready for A4 printing.","Toca descargar para generar una hoja lista para imprimir en A4."])}</span></p>
           <div className="grid">
             {IMPRIMIVEIS.map((item) => (
               <div key={item.id} className="card">
@@ -1670,8 +1659,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     className="btn sky sm"
                     onClick={() => baixarImprimivel(item.id, item.t)}
                   >
-                    📥 Baixar folha A4
-                  </button>
+                    <span lang={locale}>{tx(["📥 Baixar folha A4","📥 Download A4 sheet","📥 Descargar hoja A4"])}</span></button>
                 </div>
               </div>
             ))}

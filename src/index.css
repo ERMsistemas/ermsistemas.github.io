@@ -1963,3 +1963,61 @@ input,textarea,select{max-width:100%;min-width:0;}
 section.page:fullscreen{overflow:auto;background:var(--bg);color:var(--ink);padding:16px;}
 .game-label{background:var(--card);color:var(--ink);border-radius:8px;padding:3px 6px;max-width:100%;overflow-wrap:anywhere;}
 :root[data-reduce-motion="true"] .flip .in{transition:none!important;}
+
+/* V0.4.7: content reflow, not clipping, including 320 CSS px and 200% text. */
+.wrap,main,.page,.widget,.secao,.card,.grid,.two,.hero,.perfil,.banner,.filtros,.chips,.btns,.meta-inline,.rot-item,.folha,.roleta {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+main :where(div,section,article,span,button,a,li,p,h1,h2,h3,h4,summary),footer :where(div,p,a,button) {min-width:0;overflow-wrap:anywhere;}
+main :where(button,a,.tag,.meta-inline span,.chip,.btn),footer :where(button,a) {white-space:normal;}
+main :where(input,select,textarea,canvas,svg,img),footer :where(input,select,textarea) {max-width:100%;}
+main .chips,.btns,.meta-inline {flex-wrap:wrap;}
+main .chips button {max-width:100%;flex-shrink:1;}
+main .grid,.fgrade,.atalhos,.pgrade,.sgrade,.mitos {grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));}
+main .two {grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));}
+.game-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,90px),1fr));gap:10px;}
+.game-grid .pcard {min-width:44px;min-height:44px;}
+.foto {max-width:100%;height:auto;aspect-ratio:1;}
+.timer .anel {max-width:100%;height:auto;aspect-ratio:1;}
+.toast {max-width:calc(100% - 24px);overflow-wrap:anywhere;}
+.folha .acoes {flex-wrap:wrap;}
+.flip {height:auto;min-height:150px;}
+.flip .in {height:auto;transform:none!important;}
+.flip .fr,.flip .vs {position:static;transform:none!important;min-height:150px;height:auto;overflow-wrap:anywhere;}
+.flip:not(.virado) .vs,.flip.virado .fr {display:none;}
+:root[data-reduce-motion="true"] .flip .in{transition:none!important;}
+.reading-mode .corpo {max-width:68ch;line-height:1.85;text-align:start;}
+:focus-visible {outline:3px solid var(--focus);outline-offset:2px;}
+@media(max-width:760px){
+ .hero,.perfil,footer .wrap,.two,.form .lin{grid-template-columns:minmax(0,1fr)!important;}
+ .hero .mascot{max-width:100%;}
+ .wrap{padding-inline:clamp(8px,3vw,18px);}
+ .grid,.fgrade,.atalhos,.pgrade,.sgrade,.mitos{grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));}
+ .card,.widget,.banner{padding-inline:clamp(10px,3vw,18px);}
+ .hero .btns .btn,.caminhos .card{max-width:100%;}
+ .caminhos .card,.evento,.rot-item{flex-wrap:wrap;}
+ .timer .anel{width:min(100%,240px);}
+ .filtros .chips{display:flex;flex-wrap:wrap;}
+ .modal{padding:8px;}.folha{width:100%;max-width:100%;}
+}
+@media(max-width:380px){.grid,.fgrade,.atalhos,.pgrade,.sgrade,.mitos,.emocoes{grid-template-columns:minmax(0,1fr);}.hero .btns{flex-direction:column;align-items:stretch;}.game-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,72px),1fr));}.perfil .foto{width:min(100%,180px);}}
+/* Retain visible focus on a keyboard-operated drawing surface. */
+canvas:focus-visible{outline:4px solid var(--focus);outline-offset:3px;}
+
+/* V0.4.7: permanent, independently visible header controls, no accordion. */
+.top .wrap {flex-wrap:wrap;}
+.brand {flex:1 1 210px;}
+.brand b {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;}
+.fsbtns {flex-wrap:wrap;max-width:100%;min-width:0;}
+.fsbtns button {min-width:44px;min-height:44px;white-space:normal;}
+.header-font-value {font-size:.8rem;font-weight:800;color:var(--ink);}
+.top .portal-preferences-bar {display:block;padding-top:0;padding-bottom:10px;}
+.portal-preferences-bar .settings-grid {display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;padding:4px 0;}
+.portal-preferences-bar .settings-grid>div {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;}
+.portal-preferences-bar .settings-grid select {width:auto;max-width:100%;min-height:44px;}
+.portal-preferences-bar .settings-toggles {gap:8px 14px;}
+.portal-preferences-bar label {font-weight:700;}
+.portal-preferences-bar .settings-toggles label {font-weight:600;}
+.portal-preferences-bar .btn {white-space:normal;max-width:100%;}
+@media(max-width:760px){.top .wrap{align-items:center;}.fsbtns{flex:1 1 100%;}.portal-preferences-bar .settings-grid{gap:8px;}.portal-preferences-bar .settings-grid>div{flex:1 1 100%;}.portal-preferences-bar .settings-grid select{flex:1 1 120px;}.portal-preferences-bar .settings-toggles{flex-direction:row;}}
+@media print{.portal-preferences-bar{display:none!important;}}
+@media(max-width:760px){.fsbtns .quem span,.fsbtns .ia-top-btn{display:inline-flex;}.fsbtns .quem,.fsbtns .ia-top-btn{align-items:center;justify-content:center;white-space:normal;}}
+.portal-preferences-bar .settings-toggles label{min-width:44px;min-height:44px;}

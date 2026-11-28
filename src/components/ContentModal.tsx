@@ -72,7 +72,7 @@ export const ContentModal: React.FC<ContentModalProps> = ({
   if (!target) return null;
 
   if (target.kind === 'busca') {
-    const hits = searchPortalContent(searchQuery, catalog, 'todos', 14);
+    const hits = searchPortalContent(searchQuery, catalog, 'todos', 14,locale);
     return (
       <div
         className="modal"
@@ -80,7 +80,7 @@ export const ContentModal: React.FC<ContentModalProps> = ({
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <div className="folha" ref={dialogRef} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t(["Buscar no portal","Search the portal","Buscar en el portal"])}>
+        <div className="folha" ref={dialogRef} tabIndex={-1} role="dialog" lang={locale} aria-modal="true" aria-label={t(["Buscar no portal","Search the portal","Buscar en el portal"])}>
           <div className="cab" style={{ background: 'var(--sky-l)' }}>
             <button type="button" className="fechar" onClick={onClose} aria-label={t(["Fechar busca","Close search","Cerrar búsqueda"])} lang={locale}>
               ✕
@@ -90,12 +90,12 @@ export const ContentModal: React.FC<ContentModalProps> = ({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              lang={locale} placeholder={t(["Digite um tema em português: crise, telas, escola, TDAH...","Enter a topic in Portuguese: crise, telas, escola, TDAH...","Introduce un tema en portugués: crise, telas, escola, TDAH..."])}
+              lang={locale} placeholder={t(["Digite um tema: crise, telas, escola, TDAH...","Enter a topic: autism, ADHD, school, screens...","Introduce un tema: autismo, TDAH, escuela, pantallas..."])}
               aria-label={t(["Campo de busca","Search field","Campo de búsqueda"])}
               style={{ marginTop: 10 }}
             />
           </div>
-          <div className="busca-res" style={{ padding: '12px 22px 22px' }}>
+          <p className="sub" role="status" lang={locale}>{hits.length} {t(["resultados","results","resultados"])}</p><div className="busca-res" style={{ padding: '12px 22px 22px' }}>
             {hits.map((h) => (
               <button
                 key={`${h.kind}-${h.id}`}
@@ -106,8 +106,8 @@ export const ContentModal: React.FC<ContentModalProps> = ({
               >
                 <span style={{ fontSize: '1.3rem' }}>{h.badge.split(' ')[0]}</span>
                 <span style={{ flex: 1 }}>
-                  <b>{h.title}</b>
-                  <small>{h.summary}</small>
+                  <b lang={h.language||'pt-BR'}>{h.title}</b>
+                  <small lang={h.language||'pt-BR'}>{h.summary}</small>
                 </span>
               </button>
             ))}
@@ -144,7 +144,7 @@ export const ContentModal: React.FC<ContentModalProps> = ({
 
   const handleToggleSpeak = () => {
     if (!('speechSynthesis' in window)) {
-      onToast('Áudio de leitura não disponível neste navegador.');
+      onToast(t(['Áudio de leitura não disponível neste navegador.','Reading audio is unavailable in this browser.','El audio de lectura no está disponible en este navegador.']));
       return;
     }
     if (speaking) {
@@ -199,10 +199,10 @@ export const ContentModal: React.FC<ContentModalProps> = ({
             return <p key={i}>{b[1]}</p>;
           })}
 
-          <p className="sub">Avaliações online em preparação.</p>
+          <p className="sub" lang={locale}>{t(["Avaliações online em preparação.","Online ratings in preparation.","Valoraciones en línea en preparación."])}</p>
         </div>
 
-        <div className="acoes"><button type="button" className="btn ghost sm" lang={locale} aria-pressed={readingMode} onClick={()=>setReadingMode(!readingMode)}>{t(['Modo leitura','Reading mode','Modo lectura'])}</button><FavoriteButton material={material}/>
+        <div className="acoes" lang={locale}><button type="button" className="btn ghost sm" lang={locale} aria-pressed={readingMode} onClick={()=>setReadingMode(!readingMode)}>{t(['Modo leitura','Reading mode','Modo lectura'])}</button><FavoriteButton material={material}/>
           {markReadId ? (
             <button
               type="button"

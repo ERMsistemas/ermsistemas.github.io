@@ -1965,7 +1965,7 @@ section.page:fullscreen{overflow:auto;background:var(--bg);color:var(--ink);padd
 :root[data-reduce-motion="true"] .flip .in{transition:none!important;}
 
 /* V0.4.7: content reflow, not clipping, including 320 CSS px and 200% text. */
-.wrap,main,.page,.widget,.secao,.card,.grid,.two,.hero,.perfil,.banner,.filtros,.chips,.btns,.meta-inline,.rot-item,.folha,.roleta {min-width:0;max-width:100%;overflow-wrap:anywhere;}
+main,.page,.widget,.secao,.card,.grid,.two,.hero,.perfil,.banner,.filtros,.chips,.btns,.meta-inline,.rot-item,.folha,.roleta {min-width:0;max-width:100%;overflow-wrap:anywhere;}
 main :where(div,section,article,span,button,a,li,p,h1,h2,h3,h4,summary),footer :where(div,p,a,button) {min-width:0;overflow-wrap:anywhere;}
 main :where(button,a,.tag,.meta-inline span,.chip,.btn),footer :where(button,a) {white-space:normal;}
 main :where(input,select,textarea,canvas,svg,img),footer :where(input,select,textarea) {max-width:100%;}
@@ -2053,3 +2053,47 @@ canvas:focus-visible{outline:4px solid var(--focus);outline-offset:3px;}
   .portal-preferences-bar .settings-toggles label {flex:0 1 auto;}
   .portal-preferences-bar .btn {min-width:0;width:100%;overflow-wrap:anywhere;}
 }
+
+/* V0.4.9: original centered proportions, compact visible controls. */
+.wrap {width:100%;max-width:1100px;min-width:0;overflow-wrap:anywhere;}
+main.wrap {max-width:1100px;}
+.top .wrap {gap:8px;padding-block:6px;}
+.top .brand {flex:0 1 auto;max-width:100%;margin-inline-end:auto;}
+.top .fsbtns {flex:0 1 auto;justify-content:flex-end;gap:5px;}
+.top .fsbtns button {font-size:.88rem;padding:4px 9px;}
+.top .portal-preferences-bar {padding-block:0 6px;}
+.portal-preferences-bar .settings-grid {font-size:.82rem;gap:4px 10px;padding:0;justify-content:center;}
+.portal-preferences-bar .settings-grid > div {gap:4px 6px;}
+.portal-preferences-bar .settings-grid select {padding:4px 8px;border-radius:10px;font-size:inherit;line-height:1.3;}
+.portal-preferences-bar .settings-grid .btn {font-size:inherit;line-height:1.3;padding:4px 9px;border-radius:10px;min-height:44px;}
+.portal-preferences-bar .settings-toggles {gap:4px 8px;}
+.portal-preferences-bar .settings-toggles label {gap:5px;line-height:1.3;}
+.portal-preferences-bar .settings-toggles input {width:20px;height:20px;}
+@media(min-width:761px){
+  main .grid {grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));}
+  .fgrade,.mitos {grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));}
+  .atalhos {grid-template-columns:repeat(auto-fill,minmax(min(100%,175px),1fr));}
+  .pgrade {grid-template-columns:repeat(auto-fill,minmax(min(100%,120px),1fr));}
+  .sgrade {grid-template-columns:repeat(4,minmax(0,1fr));}
+}
+@media(max-width:760px){
+  .top .fsbtns {flex:1 1 100%;justify-content:flex-start;}
+  .top .portal-preferences-bar .settings-grid {gap:4px;}
+  .portal-preferences-bar .settings-toggles {justify-content:flex-start;}
+}
+/* Dark mode: do not use a light foreground token as a large surface. */
+:root[data-theme="dark"] {--selected-bg:#352C49;--selected-fg:#F8F4FF;--selected-border:#C9B5FF;}
+:root[data-theme="dark"][data-contrast="high"] {--selected-bg:#202020;--selected-fg:#FFFFFF;--selected-border:#FFFFFF;}
+:root[data-theme="dark"] footer {background:var(--nav);color:var(--ink);border-top:1px solid var(--line);}
+:root[data-theme="dark"] footer h3 {color:var(--ink);}
+:root[data-theme="dark"] footer .peq {color:var(--muted);opacity:1;border-color:var(--line);}
+:root[data-theme="dark"] select, :root[data-theme="dark"] select option, :root[data-theme="dark"] select optgroup {color:var(--ink);background-color:var(--card);color-scheme:dark;}
+:root[data-theme="dark"] select option:disabled, :root[data-theme="dark"] select:disabled {color:var(--muted);opacity:1;}
+:root[data-theme="dark"] select option:checked {color:var(--selected-fg);background-color:var(--selected-bg);}
+:root[data-theme="dark"] .chip[aria-pressed="true"],
+:root[data-theme="dark"] .tab[aria-current="page"],
+:root[data-theme="dark"] .fsbtns .quem[aria-current="page"] {background:var(--selected-bg);color:var(--selected-fg);border-color:var(--selected-border);}
+:root[data-theme="dark"] .btn:not(.light,.coral,.mint,.sky,.lav,.sun,.pink,.ghost),
+:root[data-theme="dark"] .toast {background:var(--selected-bg);color:var(--selected-fg);border:2px solid var(--selected-border);}
+:root[data-theme="dark"] .conhecer .mini,:root[data-theme="dark"] .foto {border-color:var(--line);}
+/* Drawing paper stays white intentionally for drawing and printing. */

@@ -1,4 +1,4 @@
-# Ludicamente – Orientação Parental | V0.4.8
+# Ludicamente – Orientação Parental | V0.4.9
 
 **Prévia técnica de desenvolvimento, não homologada para produção.** Base: ZIP V0.0, preservado separadamente. Referência de desenvolvimento: Relatório Mestre RM 1.0 e Kanban Ludicamente. A identidade visual definitiva e as funcionalidades faltantes serão implementadas nas próximas versões.
 
@@ -76,3 +76,6 @@ Controles de aparência, idioma, fonte, contraste, movimento, leitura e voz vis�
 
 ## V0.4.8
 Hotfix de reflow no cabeçalho aberto: largura explícita, grid de coluna com minmax(0, 1fr) em telas estreitas, seletores com largura limitada e rótulos quebráveis. CI V0.4.7 compilou, mas bloqueou deploy no teste CSS de 320 px / fonte 200% (337 px de largura real). Gates preservados; testes de regressão ampliados.
+
+## V0.4.9
+Restaura a largura original de 1100 px e tamanhos de grade no desktop; cabeçalho compacto com preferências visíveis, fonte escalável e alvos mínimos de 44 px. Corrige rodapé escuro, opções de voz e superfícies selecionadas. Papel de desenho e impressão preservados. Atualiza a versão exibida.

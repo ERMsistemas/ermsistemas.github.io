@@ -34,6 +34,16 @@ with tempfile.TemporaryDirectory() as temp:
                     expect(page.locator('html')).to_have_attribute('lang',locale)
                     expect(page.locator('html')).to_have_attribute('data-theme',theme)
                     assert page.evaluate('document.documentElement.scrollWidth <= innerWidth + 2'), (width,font,theme,locale,route,'horizontal overflow')
+                    # Keep the original desktop width and theme-aware surface/foreground pairs.
+                    assert page.locator('main').bounding_box()['width'] <= 1100.5, (route, 'desktop width')
+                    if theme=='dark' and route in ('inicio','crianca/prancha'):
+                        checks=page.evaluate(r"""(route)=>{
+                          const rgb=s=>s.match(/\d+(?:\.\d+)?/g).slice(0,3).map(Number);
+                          const lum=s=>rgb(s).map(x=>x/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4).reduce((a,x,i)=>a+x*[.2126,.7152,.0722][i],0);
+                          const sels=['footer','#portal-voice','#portal-voice option',...(route==='crianca/prancha'?['#board-device-voice','#board-device-voice option']:[])];
+                          return sels.map(sel=>{const c=getComputedStyle(document.querySelector(sel));const a=lum(c.color),b=lum(c.backgroundColor);return {sel,contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),background:b};});
+                        }""",route)
+                        assert all(c['contrast']>=7 and c['background']<.15 for c in checks), checks
                     ax=cdp.send('Accessibility.getFullAXTree')['nodes']
                     unnamed=[n['role']['value'] for n in ax if not n.get('ignored') and n.get('role',{}).get('value') in ['button','textbox','searchbox','combobox','slider','checkbox','link'] and not n.get('name',{}).get('value')]
                     assert not unnamed,(route,locale,unnamed)

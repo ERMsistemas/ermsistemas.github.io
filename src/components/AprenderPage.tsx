@@ -1,0 +1,392 @@
+import React, { useState } from 'react';
+import {
+  AREAS,
+  ARTIGOS,
+  CARTILHAS,
+  ESTUDOS_BASE,
+  MARCOS,
+  TEMAS_AP,
+  TIPOS_AP,
+} from '../data/portalData';
+import {
+  RemoteArtigo,
+  RemoteCartilha,
+  RemoteEstudo,
+  RemoteVideo,
+} from '../services/preview';
+
+interface AprenderPageProps {
+  tema: string;
+  tipo: string;
+  onChangeTema: (t: string) => void;
+  onChangeTipo: (t: string) => void;
+  remoteArtigos: RemoteArtigo[];
+  remoteEstudos: RemoteEstudo[];
+  remoteCartilhas: RemoteCartilha[];
+  remoteVideos: RemoteVideo[];
+  readIds: string[];
+  onOpenModalItem: (
+    kind: 'artigo' | 'estudo' | 'cartilha' | 'artigo-remoto' | 'estudo-remoto' | 'cartilha-remota',
+    id: string
+  ) => void;
+  onOpenTool: (toolId: string) => void;
+}
+
+const ICONES_MARCOS: Record<string, string> = {
+  'Comunicação': '🗣️',
+  'Social e emoções': '💛',
+  'Pensamento e brincar': '🧩',
+  'Movimento': '🏃',
+  'Escola e aprendizagem': '📚',
+  'Autonomia': '🙌',
+};
+
+export const AprenderPage: React.FC<AprenderPageProps> = ({
+  tema,
+  tipo,
+  onChangeTema,
+  onChangeTipo,
+  remoteArtigos,
+  remoteEstudos,
+  remoteCartilhas,
+  remoteVideos,
+  readIds,
+  onOpenModalItem,
+  onOpenTool,
+}) => {
+  const [idadeSel, setIdadeSel] = useState(MARCOS[0].id);
+
+  const areaObj = AREAS[tema as keyof typeof AREAS];
+  const nomeTema = TEMAS_AP.find((x) => x[0] === tema)?.[1] || 'Todos';
+
+  const items = [
+    ...remoteArtigos.map((r) => ({
+      key: `art-rem-${r.id}`,
+      id: r.id,
+      kind: 'artigo-remoto' as const,
+      tipo: 'ler',
+      area: r.area,
+      e: r.emoji || '📝',
+      titulo: r.titulo,
+      resumo: r.resumo,
+      meta: [AREAS[r.area]?.nome || r.area, r.idade || 'Todas as idades', 'Publicado'],
+    })),
+    ...ARTIGOS.map((a) => ({
+      key: `art-${a.id}`,
+      id: a.id,
+      kind: 'artigo' as const,
+      tipo: 'ler',
+      area: a.area,
+      e: a.e,
+      titulo: a.titulo,
+      resumo: a.resumo,
+      meta: [AREAS[a.area].nome, a.idade, readIds.includes(a.id) ? 'Lido ✓' : 'Artigo'],
+    })),
+    ...remoteEstudos.map((e) => ({
+      key: `est-rem-${e.id}`,
+      id: e.id,
+      kind: 'estudo-remoto' as const,
+      tipo: 'estudo',
+      area: e.area,
+      e: '📄',
+      titulo: e.titulo,
+      resumo: e.resumo,
+      meta: [e.autor || 'Equipe Ludicamente', e.ano || 'Atual', 'Estudo/Doc'],
+    })),
+    ...ESTUDOS_BASE.map((e) => ({
+      key: `est-${e.id}`,
+      id: e.id,
+      kind: 'estudo' as const,
+      tipo: 'estudo',
+      area: e.area,
+      e: '📄',
+      titulo: e.titulo,
+      resumo: e.resumo,
+      meta: [e.autor, e.ano, 'Estudo/Doc'],
+    })),
+    ...remoteCartilhas.map((c) => ({
+      key: `cart-rem-${c.id}`,
+      id: c.id,
+      kind: 'cartilha-remota' as const,
+      tipo: 'baixar',
+      area: c.area,
+      e: c.emoji || '📥',
+      titulo: c.titulo,
+      resumo: c.resumo,
+      meta: [AREAS[c.area]?.nome || c.area, 'Cartilha PDF'],
+    })),
+    ...CARTILHAS.map((c) => ({
+      key: `cart-${c.id}`,
+      id: c.id,
+      kind: 'cartilha' as const,
+      tipo: 'baixar',
+      area: c.area,
+      e: c.e,
+      titulo: c.titulo,
+      resumo: c.resumo,
+      meta: [AREAS[c.area].nome, 'Cartilha · Ler ou imprimir'],
+    })),
+    ...remoteVideos.map((v) => ({
+      key: `vid-${v.id}`,
+      id: v.id,
+      kind: 'video' as const,
+      tipo: 'assistir',
+      area: v.area,
+      e: '🎬',
+      titulo: v.titulo,
+      resumo: v.descricao || 'Vídeo educativo.',
+      meta: [AREAS[v.area]?.nome || v.area, v.duracao || 'Vídeo'],
+      link: v.link,
+    })),
+  ];
+
+  const filtered =
+    tema === 'idade'
+      ? []
+      : items.filter(
+          (x) => (tema === 'todos' || x.area === tema) && (tipo === 'todos' || x.tipo === tipo)
+        );
+
+  const mostraMarcos = tema === 'idade' && (tipo === 'todos' || tipo === 'ler');
+  const mostraCardMarcos = tema === 'todos' && (tipo === 'todos' || tipo === 'ler');
+  const marcoAtual = MARCOS.find((m) => m.id === idadeSel) || MARCOS[0];
+
+  return (
+    <section className="page" aria-label="Aprender">
+      <div
+        className="banner"
+        style={{
+          background: areaObj
+            ? `var(--${areaObj.cor}-l)`
+            : tema === 'idade'
+              ? 'var(--sun-l)'
+              : 'linear-gradient(135deg, var(--sky-l), var(--lav-l))',
+        }}
+      >
+        <span className="big">📚</span>
+        <div>
+          <h1>Aprender</h1>
+          <p>
+            {tema === 'todos'
+              ? 'Artigos, estudos, documentos, vídeos e cartilhas num lugar só. Use os filtros para achar o que procura.'
+              : `${nomeTema}${areaObj ? ' — ' + areaObj.desc : ''}`}
+          </p>
+        </div>
+      </div>
+
+      <div className="filtros">
+        <p className="rot">Tema</p>
+        <div className="chips" role="group" aria-label="Filtrar por tema">
+          {TEMAS_AP.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              className="chip"
+              aria-pressed={k === tema}
+              onClick={() => onChangeTema(k)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <p className="rot">Tipo</p>
+        <div className="chips" role="group" aria-label="Filtrar por tipo">
+          {TIPOS_AP.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              className="chip"
+              aria-pressed={k === tipo}
+              onClick={() => onChangeTipo(k)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {mostraMarcos ? (
+        <div className="secao" id="marcos">
+          <h2>👶 Desenvolvimento por idade</h2>
+          <p className="sub">
+            O que a maioria das crianças já faz em cada fase — e quando vale conversar com a equipe.
+          </p>
+          <div className="chips" style={{ margin: '6px 0 16px' }}>
+            {MARCOS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                className="chip"
+                aria-pressed={m.id === marcoAtual.id}
+                onClick={() => setIdadeSel(m.id)}
+              >
+                {m.e} {m.nome}
+              </button>
+            ))}
+          </div>
+
+          <div className="two">
+            <div className="idade-card">
+              <h2 style={{ fontSize: '1.7rem' }}>
+                {marcoAtual.e} Até {marcoAtual.nome}
+              </h2>
+              {(Object.entries(marcoAtual.itens) as Array<[string, string[]]>).map(([grupo, lista]) => (
+                <div key={grupo}>
+                  <h3>
+                    {ICONES_MARCOS[grupo] || '⭐'} {grupo}
+                  </h3>
+                  <ul>
+                    {lista.map((item: string) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ display: 'grid', gap: 16, alignContent: 'start' }}>
+              <div className="idade-card alerta" style={{ background: 'var(--coral-l)' }}>
+                <h2 style={{ fontSize: '1.4rem' }}>🔎 Converse com a equipe se</h2>
+                <ul>
+                  {marcoAtual.alerta.map((al) => (
+                    <li key={al}>{al}</li>
+                  ))}
+                  <li>A criança ainda não faz várias coisas da lista desta idade</li>
+                  <li>Perdeu habilidades que já tinha (isso vale para qualquer idade)</li>
+                  <li>Você está preocupado — a sua percepção conta muito</li>
+                </ul>
+              </div>
+              <div className="widget">
+                <h3>🌱 Cada criança tem o seu ritmo</h3>
+                <p style={{ margin: 0, color: '#4a4566' }}>
+                  Esta lista não é uma prova nem um diagnóstico. Ela mostra o que a maioria das
+                  crianças já faz até essa idade. Se o seu filho ainda não faz algumas coisas,
+                  converse com a equipe: quanto antes o apoio começa, melhor.
+                </p>
+              </div>
+            </div>
+          </div>
+          <p className="nota">
+            Fonte: marcos do desenvolvimento do CDC (revisão de 2022), adaptados para linguagem simples.
+          </p>
+        </div>
+      ) : tema === 'idade' ? (
+        <div className="secao">
+          <div className="vazio" style={{ padding: 26 }}>
+            Use o filtro 📝 Ler para visualizar os marcos por idade.
+            <br />
+            <button
+              type="button"
+              className="btn sun sm"
+              style={{ marginTop: 10 }}
+              onClick={() => onChangeTipo('ler')}
+            >
+              📝 Ver os marcos por idade
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="contagem-ap">
+            {filtered.length === 1 ? '1 conteúdo' : `${filtered.length} conteúdos`}
+          </p>
+          <div className="grid">
+            {mostraCardMarcos ? (
+              <button
+                type="button"
+                className="card"
+                style={{ background: 'var(--sun-l)' }}
+                onClick={() => onChangeTema('idade')}
+              >
+                <span className="ico" style={{ background: '#fff' }}>👶</span>
+                <h3>Desenvolvimento por idade</h3>
+                <p>O que esperar em cada fase, de 1 a 10 anos.</p>
+                <div className="meta-inline">
+                  <span>Marcos CDC</span>
+                  <span aria-hidden="true">·</span>
+                  <span>📝 Ler</span>
+                </div>
+              </button>
+            ) : null}
+
+            {filtered.map((item) => {
+              const ar = AREAS[item.area as keyof typeof AREAS] || AREAS.psicologia;
+              if (item.kind === 'video') {
+                return (
+                  <a
+                    key={item.key}
+                    href={item.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="card click"
+                    style={{ textDecoration: 'none' }}
+                  >
+                    <span className="ico" style={{ background: `var(--${ar.cor}-l)` }}>
+                      {item.e}
+                    </span>
+                    <h3>{item.titulo}</h3>
+                    <p>{item.resumo}</p>
+                    <div className="meta-inline">
+                      {item.meta.map((m, idx) => (
+                        <React.Fragment key={m}>
+                          {idx > 0 ? <span aria-hidden="true">·</span> : null}
+                          <span>{m}</span>
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </a>
+                );
+              }
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  className="card"
+                  onClick={() => onOpenModalItem(item.kind, item.id)}
+                >
+                  <span className="ico" style={{ background: `var(--${ar.cor}-l)` }}>
+                    {item.e}
+                  </span>
+                  <h3>{item.titulo}</h3>
+                  <p>{item.resumo}</p>
+                  <div className="meta-inline">
+                    {item.meta.map((m, idx) => (
+                      <React.Fragment key={m}>
+                        {idx > 0 ? <span aria-hidden="true">·</span> : null}
+                        <span>{m}</span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                </button>
+              );
+            })}
+
+            {filtered.length === 0 && !mostraCardMarcos ? (
+              <div className="vazio" style={{ padding: 26 }}>
+                Ainda não há conteúdos com esses filtros. Tente outro tema ou tipo. 🌱
+              </div>
+            ) : null}
+          </div>
+        </>
+      )}
+
+      {tipo === 'baixar' ? (
+        <div className="secao">
+          <div className="widget" style={{ display: 'flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+            <span style={{ fontSize: '2rem' }}>🖍️</span>
+            <div style={{ flex: 1, minWidth: 200 }}>
+              <h3>Materiais para imprimir</h3>
+              <p style={{ margin: 0, color: 'var(--muted)' }}>
+                Cartões das emoções, quadro &quot;primeiro… depois…&quot; e outros, para usar com a criança.
+              </p>
+            </div>
+            <button type="button" className="btn sun sm" onClick={() => onOpenTool('imprimir')}>
+              Abrir
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+};

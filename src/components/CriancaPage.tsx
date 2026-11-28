@@ -1,0 +1,1632 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { isRoutineStep, parseStoredArray } from '../utils/localStorage';
+import {
+  ALFABETO,
+  BICHOS_JOGO,
+  BRINCADEIRAS,
+  CORES_JOGO,
+  CORPO_JOGO,
+  EMOCOES,
+  FERRAMENTAS,
+  FRUTAS_JOGO,
+  HISTORIAS,
+  IMPRIMIVEIS,
+  LETRAS_JOGO,
+  MITOS,
+  OPOSTOS_JOGO,
+  PADROES_EMO,
+  PASSOS_ROTINA,
+  PRANCHA,
+  PROFS_JOGO,
+  SOMBRAS_JOGO,
+  SONS,
+  TRANSP_JOGO,
+} from '../data/portalData';
+import { BrotinhoMascot } from './BrotinhoMascot';
+
+interface CriancaPageProps {
+  activeTool: string | null;
+  onSelectTool: (toolId: string | null) => void;
+  onToast: (msg: string) => void;
+}
+
+interface RotinaStep {
+  id: string;
+  e: string;
+  t: string;
+  done?: boolean;
+}
+
+const ROTINA_KEY = 'ludicamente.rotina';
+const DEFAULT_ROTINA: RotinaStep[] = [
+  { id: 'r1', e: '☀️', t: 'Acordar', done: false },
+  { id: 'r2', e: '🪥', t: 'Escovar os dentes', done: false },
+  { id: 'r3', e: '🥣', t: 'Café da manhã', done: false },
+  { id: 'r4', e: '🏫', t: 'Escola', done: false },
+  { id: 'r5', e: '🧸', t: 'Brincar', done: false },
+  { id: 'r6', e: '🌙', t: 'Dormir', done: false },
+];
+
+function speakPt(text: string) {
+  try {
+    if (!('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = 'pt-BR';
+    u.rate = 0.95;
+    window.speechSynthesis.speak(u);
+  } catch {
+    // ignore speech errors
+  }
+}
+
+function playTone(freq: number, dur = 0.35, type: OscillatorType = 'sine', vol = 0.16) {
+  try {
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + dur);
+    setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, dur * 1000 + 80);
+  } catch {
+    // ignore Web Audio block
+  }
+}
+
+export const CriancaPage: React.FC<CriancaPageProps> = ({
+  activeTool,
+  onSelectTool,
+  onToast,
+}) => {
+  // Prancha AAC
+  const [pranchaCat, setPranchaCat] = useState(PRANCHA[0].id);
+  const [lastSpoken, setLastSpoken] = useState('');
+  const [fullscreenPrancha, setFullscreenPrancha] = useState(false);
+
+  // Timer visual
+  const [timerTotal, setTimerTotal] = useState(300);
+  const [timerLeft, setTimerLeft] = useState(300);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [timerDone, setTimerDone] = useState(false);
+
+  // Histórias sociais
+  const [openHistId, setOpenHistId] = useState<string>(HISTORIAS[0].id);
+  const [histSlide, setHistSlide] = useState(0);
+
+  // Rotina visual
+  const [rotina, setRotina] = useState<RotinaStep[]>(() => {
+    try {
+      const raw = localStorage.getItem(ROTINA_KEY);
+      const parsed = parseStoredArray(raw, isRoutineStep, DEFAULT_ROTINA);
+      if (parsed.length > 0) return parsed;
+    } catch {
+      // ignore
+    }
+    return DEFAULT_ROTINA;
+  });
+  const [customRotText, setCustomRotText] = useState('');
+
+  // Emoções
+  const [selectedEmoIdx, setSelectedEmoIdx] = useState(0);
+
+  // Respiração
+  const [respRunning, setRespRunning] = useState(false);
+  const [respPhase, setRespPhase] = useState<'in' | 'out'>('in');
+  const [respCycle, setRespCycle] = useState(0);
+
+  // Sons para acalmar
+  const [activeSound, setActiveSound] = useState<string | null>(null);
+  const [soundVol, setSoundVol] = useState(0.45);
+  const [soundTimerMin, setSoundTimerMin] = useState(0);
+  const audioNodeRef = useRef<{ ctx: AudioContext; stop: () => void } | null>(null);
+
+  // Mitos
+  const [flippedMitos, setFlippedMitos] = useState<Record<number, boolean>>({});
+
+  // Brincadeiras & Roleta
+  const [ageFilter, setAgeFilter] = useState<'todas' | '2-5' | '6-9' | '10+'>('todas');
+  const [roletaIdx, setRoletaIdx] = useState(0);
+  const [spinning, setSpinning] = useState(false);
+
+  // Joguinhos state
+  type MiniGameId =
+    | 'cores'
+    | 'bichos'
+    | 'sombras'
+    | 'letras'
+    | 'frutas'
+    | 'transporte'
+    | 'corpo'
+    | 'profissoes'
+    | 'opostos'
+    | 'padroes'
+    | 'memoria'
+    | 'bolhas'
+    | 'contar'
+    | 'sequencia'
+    | 'desenho'
+    | 'piano';
+  const [miniGame, setMiniGame] = useState<MiniGameId>('cores');
+  const [quizRound, setQuizRound] = useState(0);
+  const [quizFeedback, setQuizFeedback] = useState<string | null>(null);
+  const [bolhas, setBolhas] = useState<Array<{ id: number; popped: boolean; cor: string; num: number }>>(() =>
+    Array.from({ length: 12 }, (_, i) => ({
+      id: i,
+      popped: false,
+      cor: CORES_JOGO[i % CORES_JOGO.length][1],
+      num: i + 1,
+    }))
+  );
+  const [memCards, setMemCards] = useState<Array<{ id: number; e: string; flipped: boolean; matched: boolean }>>(() => {
+    const base = EMOCOES.map((x) => x.e);
+    return [...base, ...base]
+      .sort(() => Math.random() - 0.5)
+      .map((e, id) => ({ id, e, flipped: false, matched: false }));
+  });
+  const [memOpen, setMemOpen] = useState<number[]>([]);
+  const [seqTarget, setSeqTarget] = useState<number[]>([0, 2, 1]);
+  const [seqInput, setSeqInput] = useState<number[]>([]);
+  const [seqPlaying, setSeqPlaying] = useState<number | null>(null);
+  const canvasDrawRef = useRef<HTMLCanvasElement | null>(null);
+  const [drawColor, setDrawColor] = useState('#FF5A5A');
+  const isDrawingRef = useRef(false);
+
+  // Persist rotina
+  useEffect(() => {
+    try {
+      localStorage.setItem(ROTINA_KEY, JSON.stringify(rotina));
+    } catch {
+      // ignore
+    }
+  }, [rotina]);
+
+  // Timer tick
+  useEffect(() => {
+    if (!timerRunning) return;
+    const id = window.setInterval(() => {
+      setTimerLeft((prev) => {
+        if (prev <= 1) {
+          setTimerRunning(false);
+          setTimerDone(true);
+          playTone(587, 0.25);
+          setTimeout(() => playTone(784, 0.45), 180);
+          speakPt('O tempo acabou! Muito bem!');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  // Breathing loop
+  useEffect(() => {
+    if (!respRunning) return;
+    setRespPhase('in');
+    setRespCycle(1);
+    let step = 0;
+    const id = window.setInterval(() => {
+      step += 1;
+      if (step >= 10) {
+        setRespRunning(false);
+        setRespCycle(0);
+        onToast('🌸 Respiração concluída! Corpo mais calminho.');
+        return;
+      }
+      const isIn = step % 2 === 0;
+      setRespPhase(isIn ? 'in' : 'out');
+      setRespCycle(Math.floor(step / 2) + 1);
+    }, 4000);
+    return () => window.clearInterval(id);
+  }, [respRunning, onToast]);
+
+  // Sound synthesizer cleanup
+  useEffect(() => {
+    return () => {
+      if (audioNodeRef.current) {
+        audioNodeRef.current.stop();
+        audioNodeRef.current = null;
+      }
+    };
+  }, []);
+
+  // Sleep timer for soothing sounds
+  useEffect(() => {
+    if (!activeSound || soundTimerMin <= 0) return;
+    const id = window.setTimeout(() => {
+      if (audioNodeRef.current) {
+        audioNodeRef.current.stop();
+        audioNodeRef.current = null;
+      }
+      setActiveSound(null);
+      setSoundTimerMin(0);
+      onToast('🌙 Som desligado automaticamente.');
+    }, soundTimerMin * 60000);
+    return () => window.clearTimeout(id);
+  }, [activeSound, soundTimerMin, onToast]);
+
+  const toggleSound = (soundId: string) => {
+    if (audioNodeRef.current) {
+      audioNodeRef.current.stop();
+      audioNodeRef.current = null;
+    }
+    if (activeSound === soundId) {
+      setActiveSound(null);
+      return;
+    }
+    try {
+      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new AudioCtx();
+      const master = ctx.createGain();
+      master.gain.value = soundVol;
+      master.connect(ctx.destination);
+
+      let intervalId: number | undefined;
+      if (soundId === 'coracao') {
+        const beat = () => {
+          const now = ctx.currentTime;
+          const osc = ctx.createOscillator();
+          const g = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(62, now);
+          osc.frequency.exponentialRampToValueAtTime(34, now + 0.18);
+          g.gain.setValueAtTime(0.45, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(now);
+          osc.stop(now + 0.24);
+        };
+        beat();
+        intervalId = window.setInterval(beat, 920);
+      } else {
+        const bufferSize = ctx.sampleRate * 2;
+        const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+        const output = buffer.getChannelData(0);
+        let b0 = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          b0 = 0.96 * b0 + white * 0.04;
+          output[i] = soundId === 'branco' ? white * 0.22 : b0 * 0.9;
+        }
+        const noise = ctx.createBufferSource();
+        noise.buffer = buffer;
+        noise.loop = true;
+
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = soundId === 'chuva' ? 1100 : soundId === 'mar' ? 520 : 1800;
+
+        noise.connect(filter);
+        filter.connect(master);
+        noise.start();
+      }
+
+      audioNodeRef.current = {
+        ctx,
+        stop: () => {
+          if (intervalId) window.clearInterval(intervalId);
+          ctx.close().catch(() => {});
+        },
+      };
+      setActiveSound(soundId);
+    } catch {
+      onToast('Não foi possível iniciar o áudio neste aparelho.');
+    }
+  };
+
+  // Update live volume when slider moves
+  useEffect(() => {
+    // Recreating on next toggle keeps slider simple and avoids stale gain graph
+  }, [soundVol]);
+
+  // Helper: Download Rotina PNG
+  const baixarRotinaPng = () => {
+    const c = document.createElement('canvas');
+    c.width = 960;
+    c.height = 1280;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#FFF8EF';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#2D2A4A';
+    ctx.font = 'bold 44px sans-serif';
+    ctx.fillText('Minha Rotina do Dia — Ludicamente', 60, 88);
+    rotina.slice(0, 10).forEach((step, idx) => {
+      const col = idx % 2;
+      const row = Math.floor(idx / 2);
+      const x = 60 + col * 430;
+      const y = 140 + row * 210;
+      ctx.fillStyle = step.done ? '#DDF6EC' : '#FFFFFF';
+      ctx.strokeStyle = '#F0E6D8';
+      ctx.lineWidth = 4;
+      ctx.fillRect(x, y, 400, 180);
+      ctx.strokeRect(x, y, 400, 180);
+      ctx.fillStyle = '#2D2A4A';
+      ctx.font = 'bold 54px sans-serif';
+      ctx.fillText(step.e, x + 28, y + 95);
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText(`${idx + 1}. ${step.t}`, x + 108, y + 92);
+    });
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = 'rotina-visual-ludicamente.png';
+    a.click();
+    onToast('📥 Imagem da rotina salva!');
+  };
+
+  // Helper: Download A4 Printable PNG
+  const baixarImprimivel = (id: string, title: string) => {
+    const c = document.createElement('canvas');
+    c.width = 1240;
+    c.height = 1754;
+    const ctx = c.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = '#FFF8EF';
+    ctx.fillRect(40, 40, c.width - 80, 160);
+    ctx.fillStyle = '#2D2A4A';
+    ctx.font = 'bold 50px sans-serif';
+    ctx.fillText(title, 80, 120);
+    ctx.font = '28px sans-serif';
+    ctx.fillStyle = '#6B6785';
+    ctx.fillText('Ludicamente, Orientação Parental — Material educativo para famílias', 80, 168);
+
+    if (id === 'emocoes') {
+      EMOCOES.forEach((em, idx) => {
+        const col = idx % 2;
+        const row = Math.floor(idx / 2);
+        const x = 60 + col * 570;
+        const y = 250 + row * 470;
+        ctx.strokeStyle = '#2D2A4A';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(x, y, 540, 430);
+        ctx.font = '140px sans-serif';
+        ctx.fillText(em.e, x + 190, y + 200);
+        ctx.fillStyle = '#2D2A4A';
+        ctx.font = 'bold 46px sans-serif';
+        ctx.fillText(em.nome, x + 170, y + 300);
+        ctx.font = '26px sans-serif';
+        ctx.fillStyle = '#6B6785';
+        ctx.fillText(em.frase, x + 36, y + 370, 468);
+      });
+    } else if (id === 'primeiro') {
+      ['PRIMEIRO...', 'DEPOIS!'].forEach((label, idx) => {
+        const x = 80;
+        const y = 280 + idx * 680;
+        ctx.fillStyle = idx === 0 ? '#FFE9E6' : '#DDF6EC';
+        ctx.fillRect(x, y, 1080, 580);
+        ctx.strokeStyle = '#2D2A4A';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(x, y, 1080, 580);
+        ctx.fillStyle = '#2D2A4A';
+        ctx.font = 'bold 58px sans-serif';
+        ctx.fillText(label, x + 40, y + 86);
+      });
+    } else if (id === 'termometro') {
+      const levels = [
+        ['1 — Calmo e tranquilo', '#DDF6EC'],
+        ['2 — Um pouco agitado', '#FFF3D6'],
+        ['3 — Precisando de pausa', '#FFE9E6'],
+        ['4 — Perto de explodir', '#FF7A6B'],
+      ];
+      levels.forEach(([txt, bg], idx) => {
+        const y = 260 + idx * 340;
+        ctx.fillStyle = bg;
+        ctx.fillRect(90, y, 1060, 290);
+        ctx.strokeStyle = '#2D2A4A';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(90, y, 1060, 290);
+        ctx.fillStyle = '#2D2A4A';
+        ctx.font = 'bold 44px sans-serif';
+        ctx.fillText(txt, 130, y + 100);
+        ctx.font = '28px sans-serif';
+        ctx.fillText('O que combinamos fazer neste nível: ____________________________________', 130, y + 200);
+      });
+    } else {
+      for (let i = 0; i < 8; i++) {
+        const col = i % 2;
+        const row = Math.floor(i / 2);
+        const x = 70 + col * 560;
+        const y = 260 + row * 350;
+        ctx.strokeStyle = '#2D2A4A';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(x, y, 520, 310);
+        ctx.fillStyle = '#6B6785';
+        ctx.font = 'bold 34px sans-serif';
+        ctx.fillText(id === 'estrelas' ? `Meta ${i + 1}: ⭐ ⭐ ⭐ ⭐ ⭐` : `Passo ${i + 1}:`, x + 28, y + 64);
+      }
+    }
+
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = `${id}-para-imprimir-ludicamente.png`;
+    a.click();
+    onToast(`📥 "${title}" pronto para imprimir!`);
+  };
+
+  // Current active story
+  const currentStory = useMemo(
+    () => HISTORIAS.find((h) => h.id === openHistId) || HISTORIAS[0],
+    [openHistId]
+  );
+
+  // Filtered brincadeiras
+  const filteredBrincadeiras = useMemo(
+    () =>
+      ageFilter === 'todas'
+        ? BRINCADEIRAS
+        : BRINCADEIRAS.filter((b) => b.idades.includes(ageFilter)),
+    [ageFilter]
+  );
+
+  // Quiz round choices derived deterministically from round + miniGame
+  const activeQuizData = useMemo(() => {
+    const r = quizRound;
+    if (miniGame === 'cores') {
+      const target = CORES_JOGO[r % CORES_JOGO.length];
+      const ops = [target, ...CORES_JOGO.filter((x) => x[0] !== target[0]).slice(0, 3)].sort(
+        (a, b) => a[0].localeCompare(b[0])
+      );
+      return {
+        prompt: `Toque na cor ${target[0]}!`,
+        voice: `Toque na cor ${target[0]}`,
+        answer: target[0],
+        options: ops.map(([nome, hex]) => ({ key: nome, label: nome, swatch: hex })),
+      };
+    }
+    if (miniGame === 'bichos') {
+      const target = BICHOS_JOGO[r % BICHOS_JOGO.length];
+      const ops = [target, ...BICHOS_JOGO.filter((x) => x[1] !== target[1]).slice(0, 3)];
+      return {
+        prompt: `Qual é o(a) ${target[1]}?`,
+        voice: `Encontre ${target[1]}`,
+        answer: target[1],
+        options: ops.map(([e, nome]) => ({ key: nome, emoji: e, label: nome })),
+      };
+    }
+    if (miniGame === 'sombras') {
+      const target = SOMBRAS_JOGO[r % SOMBRAS_JOGO.length];
+      const ops = [target, ...SOMBRAS_JOGO.filter((x) => x !== target).slice(0, 3)];
+      return {
+        prompt: `Encontre a figura igual à sombra:`,
+        targetShadow: target,
+        voice: 'Encontre a figura igual à sombra',
+        answer: target,
+        options: ops.map((e) => ({ key: e, emoji: e, label: '' })),
+      };
+    }
+    if (miniGame === 'letras') {
+      const target = LETRAS_JOGO[r % LETRAS_JOGO.length];
+      const firstLetter = target[1][0].toUpperCase();
+      const extra = ALFABETO.filter((l) => l !== firstLetter).slice(0, 3);
+      const ops = [firstLetter, ...extra].sort();
+      return {
+        prompt: `${target[0]} ${target[1]} começa com qual letra?`,
+        voice: `${target[1]} começa com qual letra?`,
+        answer: firstLetter,
+        options: ops.map((l) => ({ key: l, label: l, big: true })),
+      };
+    }
+    if (miniGame === 'frutas') {
+      const target = FRUTAS_JOGO[r % FRUTAS_JOGO.length];
+      const ops = [target, ...FRUTAS_JOGO.filter((x) => x[1] !== target[1]).slice(0, 3)];
+      return {
+        prompt: `Onde está: ${target[1]}?`,
+        voice: `Toque em ${target[1]}`,
+        answer: target[1],
+        options: ops.map(([e, nome]) => ({ key: nome, emoji: e, label: nome })),
+      };
+    }
+    if (miniGame === 'transporte') {
+      const target = TRANSP_JOGO[r % TRANSP_JOGO.length];
+      const ops = [target, ...TRANSP_JOGO.filter((x) => x[1] !== target[1]).slice(0, 3)];
+      return {
+        prompt: `Qual transporte é o ${target[1]}?`,
+        voice: `Qual transporte é o ${target[1]}?`,
+        answer: target[1],
+        options: ops.map(([e, nome]) => ({ key: nome, emoji: e, label: nome })),
+      };
+    }
+    if (miniGame === 'corpo') {
+      const target = CORPO_JOGO[r % CORPO_JOGO.length];
+      const ops = [target, ...CORPO_JOGO.filter((x) => x[1] !== target[1]).slice(0, 3)];
+      return {
+        prompt: `Toque na parte do corpo: ${target[1]}`,
+        voice: `Toque em ${target[1]}`,
+        answer: target[1],
+        options: ops.map(([e, nome]) => ({ key: nome, emoji: e, label: nome })),
+      };
+    }
+    if (miniGame === 'profissoes') {
+      const target = PROFS_JOGO[r % PROFS_JOGO.length];
+      const ops = [target, ...PROFS_JOGO.filter((x) => x[1] !== target[1]).slice(0, 3)];
+      return {
+        prompt: `Quem ${target[2]}?`,
+        voice: `Quem ${target[2]}?`,
+        answer: target[1],
+        options: ops.map(([e, nome]) => ({ key: nome, emoji: e, label: nome })),
+      };
+    }
+    if (miniGame === 'opostos') {
+      const pair = OPOSTOS_JOGO[r % OPOSTOS_JOGO.length];
+      const other = OPOSTOS_JOGO[(r + 1) % OPOSTOS_JOGO.length];
+      const ops = [pair[1], pair[0], other[0], other[1]];
+      return {
+        prompt: `Qual é o oposto de ${pair[0][0]} ${pair[0][1]}?`,
+        voice: `Qual é o oposto de ${pair[0][1]}?`,
+        answer: pair[1][1],
+        options: ops.map(([e, nome]) => ({ key: nome, emoji: e, label: nome })),
+      };
+    }
+    if (miniGame === 'padroes') {
+      const a = PADROES_EMO[r % PADROES_EMO.length];
+      const b = PADROES_EMO[(r + 1) % PADROES_EMO.length];
+      const c = PADROES_EMO[(r + 2) % PADROES_EMO.length];
+      return {
+        prompt: `Complete a sequência: ${a} ${b} ${a} ${b} ${a} ...?`,
+        voice: 'O que vem depois na sequência?',
+        answer: b,
+        options: [
+          { key: b, emoji: b, label: '' },
+          { key: a, emoji: a, label: '' },
+          { key: c, emoji: c, label: '' },
+        ],
+      };
+    }
+    if (miniGame === 'contar') {
+      const count = (r % 5) + 1;
+      const emoji = PADROES_EMO[r % PADROES_EMO.length];
+      return {
+        prompt: `Quantas figuras tem aqui? ${Array(count).fill(emoji).join(' ')}`,
+        voice: 'Vamos contar juntos!',
+        answer: String(count),
+        options: [1, 2, 3, 4, 5].map((n) => ({ key: String(n), label: String(n), big: true })),
+      };
+    }
+    return null;
+  }, [miniGame, quizRound]);
+
+  const handleQuizOption = (key: string) => {
+    if (!activeQuizData) return;
+    if (key === activeQuizData.answer) {
+      playTone(660, 0.25);
+      speakPt('Muito bem! Você acertou!');
+      setQuizFeedback('🌟 Muito bem! Você acertou!');
+      setTimeout(() => {
+        setQuizFeedback(null);
+        setQuizRound((p) => p + 1);
+      }, 900);
+    } else {
+      playTone(240, 0.2);
+      setQuizFeedback('💛 Quase! Tente outro cartão.');
+    }
+  };
+
+  // Menu view when no specific tool is selected
+  if (!activeTool) {
+    return (
+      <section className="page" aria-label="Com a criança">
+        <div className="banner" style={{ background: 'linear-gradient(135deg, var(--mint-l), var(--sky-l))' }}>
+          <div className="big">🧸</div>
+          <div>
+            <h1>Com a criança</h1>
+            <p>Ferramentas visuais e brincadeiras para usar juntos — no celular, sem precisar de internet.</p>
+          </div>
+        </div>
+
+        <div className="fgrade" style={{ marginTop: 18 }}>
+          {FERRAMENTAS.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              className="fcard"
+              style={{ background: `var(--${f.cor}-l)` }}
+              onClick={() => onSelectTool(f.id)}
+            >
+              <span className="ico">{f.e}</span>
+              <h3>{f.t}</h3>
+              <p>{f.d}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  const currentMeta = FERRAMENTAS.find((f) => f.id === activeTool);
+
+  return (
+    <section className="page" aria-label={currentMeta?.t || 'Ferramenta infantil'}>
+      <div className="voltar-bar">
+        <button type="button" className="btn sm" onClick={() => onSelectTool(null)}>
+          ← Todas as ferramentas
+        </button>
+        {currentMeta ? (
+          <span className="tag" style={{ background: `var(--${currentMeta.cor}-l)`, color: 'var(--ink)' }}>
+            {currentMeta.e} {currentMeta.t}
+          </span>
+        ) : null}
+      </div>
+
+      {/* 1. Prancha de Comunicação */}
+      {activeTool === 'prancha' && (
+        <div className="widget" style={fullscreenPrancha ? { position: 'fixed', inset: 0, zIndex: 70, borderRadius: 0, overflow: 'auto' } : undefined}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+            <div>
+              <h3>🗣️ Prancha de comunicação</h3>
+              <p className="sub" style={{ margin: 0 }}>Toque em um cartão para falar em voz alta.</p>
+            </div>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => setFullscreenPrancha((f) => !f)}
+            >
+              {fullscreenPrancha ? '↙ Sair da tela cheia' : '⛶ Tela cheia'}
+            </button>
+          </div>
+
+          <div className="chips" style={{ margin: '14px 0' }}>
+            {PRANCHA.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                className="chip"
+                aria-pressed={pranchaCat === cat.id}
+                onClick={() => setPranchaCat(cat.id)}
+              >
+                {cat.e} {cat.nome}
+              </button>
+            ))}
+          </div>
+
+          {lastSpoken ? (
+            <div className="dica" style={{ marginTop: 0 }}>
+              🔊 Falando: &quot;{lastSpoken}&quot;
+            </div>
+          ) : null}
+
+          <div className="pgrade">
+            {(PRANCHA.find((c) => c.id === pranchaCat) || PRANCHA[0]).itens.map(([em, label, fala], idx) => {
+              const cat = PRANCHA.find((c) => c.id === pranchaCat) || PRANCHA[0];
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className="pcard"
+                  style={{
+                    background: `var(--${cat.cor}-l)`,
+                    borderColor: `var(--${cat.cor})`,
+                  }}
+                  onClick={() => {
+                    setLastSpoken(fala);
+                    speakPt(fala);
+                  }}
+                >
+                  <span className="pe">{em}</span>
+                  <span className="pt">{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 2. Timer Visual */}
+      {activeTool === 'timer' && (
+        <div className="widget">
+          <h3>⏳ Timer visual</h3>
+          <p className="sub">Mostra o tempo acabando aos poucos — ótimo para avisar trocas de atividade ou hora de desligar as telas.</p>
+
+          <div className="chips" style={{ justifyContent: 'center', marginBottom: 12 }}>
+            {[1, 2, 3, 5, 10, 15].map((min) => (
+              <button
+                key={min}
+                type="button"
+                className="chip"
+                aria-pressed={timerTotal === min * 60 && !timerDone}
+                onClick={() => {
+                  setTimerRunning(false);
+                  setTimerDone(false);
+                  setTimerTotal(min * 60);
+                  setTimerLeft(min * 60);
+                }}
+              >
+                {min} min
+              </button>
+            ))}
+          </div>
+
+          {timerDone ? (
+            <div style={{ textAlign: 'center', padding: '18px 0' }}>
+              <BrotinhoMascot width={140} />
+              <h2 style={{ marginTop: 10 }}>🎉 O tempo acabou!</h2>
+              <p style={{ color: 'var(--muted)' }}>Hora combinada concluída com sucesso.</p>
+              <button
+                type="button"
+                className="btn mint"
+                onClick={() => {
+                  setTimerDone(false);
+                  setTimerLeft(timerTotal);
+                }}
+              >
+                ↺ Recomeçar
+              </button>
+            </div>
+          ) : (
+            <div className="timer">
+              <div className="anel">
+                <svg viewBox="0 0 120 120">
+                  <circle className="fundo" cx="60" cy="60" r="50" />
+                  <circle
+                    className="prog"
+                    cx="60"
+                    cy="60"
+                    r="50"
+                    strokeDasharray={314.16}
+                    strokeDashoffset={314.16 * (1 - timerLeft / Math.max(1, timerTotal))}
+                    style={{
+                      stroke: timerLeft <= 20 ? 'var(--coral)' : timerLeft <= 60 ? 'var(--sun)' : 'var(--mint)',
+                    }}
+                  />
+                </svg>
+                <div className="miolo">
+                  <b>
+                    {String(Math.floor(timerLeft / 60)).padStart(2, '0')}:
+                    {String(timerLeft % 60).padStart(2, '0')}
+                  </b>
+                </div>
+              </div>
+
+              <div className="btns" style={{ justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className={`btn ${timerRunning ? 'sun' : 'mint'}`}
+                  onClick={() => setTimerRunning((r) => !r)}
+                >
+                  {timerRunning ? '⏸ Pausar' : '▶ Iniciar'}
+                </button>
+                <button
+                  type="button"
+                  className="btn ghost"
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setTimerLeft(timerTotal);
+                  }}
+                >
+                  ↺ Zerar
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 3. Histórias Sociais */}
+      {activeTool === 'historias' && (
+        <div className="widget">
+          <h3>📖 Histórias sociais</h3>
+          <p className="sub">Textos curtos com figuras para preparar a criança para situações novas.</p>
+
+          <div className="chips" style={{ marginBottom: 16 }}>
+            {HISTORIAS.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                className="chip"
+                aria-pressed={openHistId === h.id}
+                onClick={() => {
+                  setOpenHistId(h.id);
+                  setHistSlide(0);
+                }}
+              >
+                {h.e} {h.titulo}
+              </button>
+            ))}
+          </div>
+
+          <div
+            style={{
+              background: `var(--${currentStory.cor}-l)`,
+              borderRadius: 24,
+              padding: 24,
+              textAlign: 'center',
+            }}
+          >
+            <div className="meta-inline" style={{ justifyContent: 'center', paddingTop: 0 }}>
+              <span>{currentStory.titulo}</span>
+              <span>·</span>
+              <span>
+                Quadro {histSlide + 1} de {currentStory.q.length}
+              </span>
+            </div>
+            <div style={{ fontSize: '4rem', margin: '10px 0' }}>
+              {currentStory.q[histSlide]?.[0]}
+            </div>
+            <p style={{ fontSize: '1.22rem', fontWeight: 800, maxWidth: 520, margin: '0 auto' }}>
+              {currentStory.q[histSlide]?.[1]}
+            </p>
+            <div className="btns" style={{ justifyContent: 'center', marginTop: 18 }}>
+              <button
+                type="button"
+                className="btn light sm"
+                disabled={histSlide === 0}
+                onClick={() => setHistSlide((s) => Math.max(0, s - 1))}
+              >
+                ← Anterior
+              </button>
+              <button
+                type="button"
+                className="btn lav sm"
+                onClick={() => speakPt(currentStory.q[histSlide]?.[1] || '')}
+              >
+                🔊 Ouvir quadro
+              </button>
+              <button
+                type="button"
+                className="btn coral sm"
+                disabled={histSlide >= currentStory.q.length - 1}
+                onClick={() => setHistSlide((s) => Math.min(currentStory.q.length - 1, s + 1))}
+              >
+                Próximo →
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. Rotina Visual */}
+      {activeTool === 'rotina' && (
+        <div className="widget">
+          <h3>🗓️ Rotina visual</h3>
+          <p className="sub">Toque nos cartões abaixo para adicionar à rotina do dia. Toque em um item da lista para marcar como feito.</p>
+
+          <div className="rot-paleta">
+            {PASSOS_ROTINA.map(([em, label]) => (
+              <button
+                key={label}
+                type="button"
+                className="passo"
+                onClick={() =>
+                  setRotina((prev) => [
+                    ...prev,
+                    { id: `r-${Date.now()}-${Math.random()}`, e: em, t: label, done: false },
+                  ])
+                }
+              >
+                <span>{em}</span>
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+            <input
+              type="text"
+              value={customRotText}
+              onChange={(e) => setCustomRotText(e.target.value)}
+              placeholder="Ou digite um passo personalizado..."
+            />
+            <button
+              type="button"
+              className="btn sun sm"
+              onClick={() => {
+                if (!customRotText.trim()) return;
+                setRotina((prev) => [
+                  ...prev,
+                  { id: `rc-${Date.now()}`, e: '⭐', t: customRotText.trim(), done: false },
+                ]);
+                setCustomRotText('');
+              }}
+            >
+              + Adicionar
+            </button>
+          </div>
+
+          <div className="rot-lista">
+            {rotina.map((item, idx) => (
+              <div
+                key={item.id}
+                className={`rot-item ${item.done ? 'ok' : ''}`}
+                onClick={() =>
+                  setRotina((prev) =>
+                    prev.map((x) => (x.id === item.id ? { ...x, done: !x.done } : x))
+                  )
+                }
+                style={{ cursor: 'pointer' }}
+              >
+                <span className="n">{idx + 1}</span>
+                <span className="em">{item.e}</span>
+                <span className="lb">{item.t}</span>
+                <div className="ctr" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    aria-label="Mover para esquerda"
+                    onClick={() => {
+                      if (idx === 0) return;
+                      const copy = [...rotina];
+                      [copy[idx - 1], copy[idx]] = [copy[idx], copy[idx - 1]];
+                      setRotina(copy);
+                    }}
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Remover"
+                    onClick={() => setRotina((prev) => prev.filter((x) => x.id !== item.id))}
+                  >
+                    ✕
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="btns" style={{ marginTop: 16 }}>
+            <button type="button" className="btn mint sm" onClick={baixarRotinaPng}>
+              📥 Baixar rotina como imagem
+            </button>
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => setRotina(DEFAULT_ROTINA)}
+            >
+              ↺ Restaurar padrão
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 5. Termômetro das Emoções */}
+      {activeTool === 'emocoes' && (
+        <div className="widget">
+          <h3>🌡️ Termômetro das emoções</h3>
+          <p className="sub">Qual carinha mostra como você está agora?</p>
+          <div className="emocoes">
+            {EMOCOES.map((em, idx) => (
+              <button
+                key={em.nome}
+                type="button"
+                className="emo"
+                aria-pressed={selectedEmoIdx === idx}
+                onClick={() => {
+                  setSelectedEmoIdx(idx);
+                  speakPt(em.nome);
+                }}
+              >
+                <span className="f">{em.e}</span>
+                <span>{em.nome}</span>
+              </button>
+            ))}
+          </div>
+
+          {(() => {
+            const em = EMOCOES[selectedEmoIdx];
+            return (
+              <div className="emo-res" style={{ background: em.cor }}>
+                <h4>
+                  {em.e} {em.nome}
+                </h4>
+                <p style={{ margin: '4px 0' }}>
+                  <b>No corpo:</b> {em.corpo}
+                </p>
+                <b>Como ajudar:</b>
+                <ul>
+                  {em.ajuda.map((a, i) => (
+                    <li key={i}>{a}</li>
+                  ))}
+                </ul>
+                <div className="frase">💬 Dica de frase: {em.frase}</div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* 6. Respire com o Brotinho */}
+      {activeTool === 'respirar' && (
+        <div className="widget">
+          <h3>🌬️ Respire com o Brotinho</h3>
+          <p className="sub">Puxe o ar devagar cheirando a flor 🌸 e solte soprando a vela 🕯️.</p>
+          <div className="resp">
+            <div className={`bola ${respRunning && respPhase === 'in' ? 'in' : ''}`}>
+              {!respRunning
+                ? 'Toque abaixo para começar'
+                : respPhase === 'in'
+                  ? 'Cheire a flor 🌸 (Puxe o ar)'
+                  : 'Sopre a vela 🕯️ (Solte o ar)'}
+            </div>
+            {respRunning ? (
+              <span className="tag">Ciclo {respCycle} de 5</span>
+            ) : null}
+            <div className="btns" style={{ justifyContent: 'center' }}>
+              <button
+                type="button"
+                className={`btn ${respRunning ? 'coral' : 'sky'}`}
+                onClick={() => setRespRunning((r) => !r)}
+              >
+                {respRunning ? '⏹ Parar respiração' : '▶ Começar (5 ciclos)'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. Sons para Acalmar */}
+      {activeTool === 'sons' && (
+        <div className="widget">
+          <h3>🌙 Sons para acalmar</h3>
+          <p className="sub">Sons contínuos gerados no aparelho — sem propaganda e sem telas piscando.</p>
+
+          <div className="sgrade">
+            {SONS.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className="scard"
+                aria-pressed={activeSound === s.id}
+                onClick={() => toggleSound(s.id)}
+              >
+                <span style={{ fontSize: '2.2rem' }}>{s.e}</span>
+                <span>{s.nome}</span>
+                <small style={{ color: 'var(--muted)' }}>
+                  {activeSound === s.id ? '🔊 Tocando' : 'Tocar'}
+                </small>
+              </button>
+            ))}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'center' }}>
+            <label style={{ fontWeight: 800, fontSize: '0.9rem', display: 'flex', gap: 8, alignItems: 'center' }}>
+              🔉 Volume:
+              <input
+                type="range"
+                min={0.1}
+                max={1}
+                step={0.05}
+                value={soundVol}
+                onChange={(e) => setSoundVol(Number(e.target.value))}
+              />
+            </label>
+            <div className="chips">
+              {[0, 5, 15, 30].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  className="chip"
+                  aria-pressed={soundTimerMin === m}
+                  onClick={() => setSoundTimerMin(m)}
+                >
+                  {m === 0 ? 'Sem timer' : `Desligar em ${m} min`}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. Joguinhos */}
+      {activeTool === 'jogos' && (
+        <div className="widget">
+          <h3>🎮 Joguinhos educativos</h3>
+          <p className="sub">Escolha um joguinho simples e sem propaganda para explorar juntos.</p>
+
+          <div className="chips" style={{ marginBottom: 14 }}>
+            {(
+              [
+                ['cores', '🎨 Cores'],
+                ['bichos', '🐮 Bichinhos'],
+                ['sombras', '👥 Sombras'],
+                ['letras', '🔤 Letras'],
+                ['frutas', '🍎 Alimentos'],
+                ['transporte', '🚗 Transportes'],
+                ['corpo', '🖐️ Corpo'],
+                ['profissoes', '👩‍🚒 Profissões'],
+                ['opostos', '🔥❄️ Opostos'],
+                ['padroes', '🔴🔵 Padrões'],
+                ['contar', '🔢 Contar'],
+                ['memoria', '🧠 Memória'],
+                ['bolhas', '🫧 Bolhas'],
+                ['sequencia', '🎵 Sequência'],
+                ['desenho', '🖍️ Desenhar'],
+                ['piano', '🎹 Pianinho'],
+              ] as Array<[MiniGameId, string]>
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className="chip"
+                aria-pressed={miniGame === id}
+                onClick={() => {
+                  setMiniGame(id);
+                  setQuizFeedback(null);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {activeQuizData ? (
+            <div style={{ textAlign: 'center', background: 'var(--bg)', borderRadius: 22, padding: 20 }}>
+              <h4 style={{ fontSize: '1.35rem' }}>{activeQuizData.prompt}</h4>
+              {'targetShadow' in activeQuizData && activeQuizData.targetShadow ? (
+                <div
+                  style={{
+                    fontSize: '4rem',
+                    filter: 'brightness(0)',
+                    margin: '8px 0',
+                  }}
+                >
+                  {activeQuizData.targetShadow}
+                </div>
+              ) : null}
+              <button
+                type="button"
+                className="btn ghost sm"
+                style={{ marginTop: 8 }}
+                onClick={() => speakPt(activeQuizData.voice)}
+              >
+                🔊 Ouvir pergunta
+              </button>
+
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                  gap: 12,
+                  marginTop: 16,
+                }}
+              >
+                {activeQuizData.options.map((op) => (
+                  <button
+                    key={op.key}
+                    type="button"
+                    className="pcard"
+                    style={{
+                      background: 'swatch' in op && op.swatch ? op.swatch : '#fff',
+                      color: 'swatch' in op && op.swatch ? '#fff' : 'var(--ink)',
+                      borderColor: 'var(--line)',
+                      textShadow: 'swatch' in op && op.swatch ? '0 1px 4px rgba(0,0,0,0.4)' : undefined,
+                    }}
+                    onClick={() => handleQuizOption(op.key)}
+                  >
+                    {'emoji' in op && op.emoji ? <span className="pe">{op.emoji}</span> : null}
+                    {'big' in op && op.big ? (
+                      <span style={{ fontSize: '2.4rem', fontWeight: 900 }}>{op.label}</span>
+                    ) : op.label ? (
+                      <span className="pt">{op.label}</span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+              {quizFeedback ? (
+                <div className="dica" style={{ marginBottom: 0 }}>
+                  {quizFeedback}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
+          {miniGame === 'memoria' && (
+            <div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+                {memCards.map((card, idx) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    className="pcard"
+                    style={{
+                      minHeight: 84,
+                      background: card.matched ? 'var(--mint-l)' : card.flipped ? '#fff' : 'var(--lav-l)',
+                      borderColor: card.matched ? 'var(--mint)' : 'var(--lav)',
+                    }}
+                    onClick={() => {
+                      if (card.flipped || card.matched || memOpen.length >= 2) return;
+                      const next = memCards.map((c, i) => (i === idx ? { ...c, flipped: true } : c));
+                      const openNext = [...memOpen, idx];
+                      setMemCards(next);
+                      setMemOpen(openNext);
+                      if (openNext.length === 2) {
+                        const [i1, i2] = openNext;
+                        if (next[i1].e === next[i2].e) {
+                          playTone(680, 0.25);
+                          setTimeout(() => {
+                            setMemCards((curr) =>
+                              curr.map((c, i) => (i === i1 || i === i2 ? { ...c, matched: true } : c))
+                            );
+                            setMemOpen([]);
+                          }, 350);
+                        } else {
+                          setTimeout(() => {
+                            setMemCards((curr) =>
+                              curr.map((c, i) => (i === i1 || i === i2 ? { ...c, flipped: false } : c))
+                            );
+                            setMemOpen([]);
+                          }, 700);
+                        }
+                      }
+                    }}
+                  >
+                    <span style={{ fontSize: '2.2rem' }}>{card.flipped || card.matched ? card.e : '❓'}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="btns">
+                <button
+                  type="button"
+                  className="btn lav sm"
+                  onClick={() => {
+                    const base = EMOCOES.map((x) => x.e);
+                    setMemCards(
+                      [...base, ...base]
+                        .sort(() => Math.random() - 0.5)
+                        .map((e, id) => ({ id, e, flipped: false, matched: false }))
+                    );
+                    setMemOpen([]);
+                  }}
+                >
+                  ↺ Embaralhar
+                </button>
+              </div>
+            </div>
+          )}
+
+          {miniGame === 'bolhas' && (
+            <div style={{ textAlign: 'center' }}>
+              <p className="sub">Toque para estourar as bolhas na ordem!</p>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10 }}>
+                {bolhas.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="pcard"
+                    disabled={b.popped}
+                    style={{
+                      borderRadius: '50%',
+                      aspectRatio: '1',
+                      minHeight: 74,
+                      background: b.popped ? 'var(--bg)' : b.cor,
+                      color: '#fff',
+                      borderColor: '#fff',
+                      opacity: b.popped ? 0.3 : 1,
+                    }}
+                    onClick={() => {
+                      playTone(380 + b.num * 30, 0.14);
+                      setBolhas((prev) =>
+                        prev.map((x) => (x.id === b.id ? { ...x, popped: true } : x))
+                      );
+                    }}
+                  >
+                    <span style={{ fontSize: '1.5rem' }}>{b.popped ? '✨' : b.num}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="btns" style={{ justifyContent: 'center' }}>
+                <button
+                  type="button"
+                  className="btn sky sm"
+                  onClick={() =>
+                    setBolhas(
+                      Array.from({ length: 12 }, (_, i) => ({
+                        id: i,
+                        popped: false,
+                        cor: CORES_JOGO[i % CORES_JOGO.length][1],
+                        num: i + 1,
+                      }))
+                    )
+                  }
+                >
+                  🫧 Encher mais bolhas
+                </button>
+              </div>
+            </div>
+          )}
+
+          {miniGame === 'sequencia' && (
+            <div style={{ textAlign: 'center' }}>
+              <p className="sub">Toque em Ouvir sequência e depois repita as cores!</p>
+              <button
+                type="button"
+                className="btn lav sm"
+                onClick={() => {
+                  setSeqInput([]);
+                  seqTarget.forEach((pad, idx) => {
+                    setTimeout(() => {
+                      setSeqPlaying(pad);
+                      playTone(330 + pad * 110, 0.28);
+                      setTimeout(() => setSeqPlaying(null), 260);
+                    }, idx * 520);
+                  });
+                }}
+              >
+                ▶ Ouvir sequência ({seqTarget.length} notas)
+              </button>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 10, marginTop: 14 }}>
+                {[0, 1, 2, 3].map((pad) => (
+                  <button
+                    key={pad}
+                    type="button"
+                    className="pcard"
+                    style={{
+                      background: CORES_JOGO[pad][1],
+                      color: '#fff',
+                      borderColor: seqPlaying === pad ? '#2D2A4A' : '#fff',
+                      transform: seqPlaying === pad ? 'scale(1.06)' : undefined,
+                    }}
+                    onClick={() => {
+                      playTone(330 + pad * 110, 0.25);
+                      const next = [...seqInput, pad];
+                      if (seqTarget[next.length - 1] !== pad) {
+                        setSeqInput([]);
+                        onToast('Quase! Ouça a sequência novamente.');
+                        return;
+                      }
+                      if (next.length === seqTarget.length) {
+                        onToast('🌟 Acertou toda a sequência! Mais uma nota adicionada!');
+                        setSeqInput([]);
+                        setSeqTarget([...seqTarget, Math.floor(Math.random() * 4)]);
+                      } else {
+                        setSeqInput(next);
+                      }
+                    }}
+                  >
+                    <span className="pt">{CORES_JOGO[pad][0]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {miniGame === 'desenho' && (
+            <div>
+              <div className="chips" style={{ marginBottom: 10 }}>
+                {CORES_JOGO.map(([nome, hex]) => (
+                  <button
+                    key={nome}
+                    type="button"
+                    className="chip"
+                    aria-pressed={drawColor === hex}
+                    onClick={() => setDrawColor(hex)}
+                    style={{ background: hex, color: '#fff', borderColor: drawColor === hex ? '#2D2A4A' : 'transparent' }}
+                  >
+                    {nome}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  className="chip"
+                  onClick={() => {
+                    const c = canvasDrawRef.current;
+                    if (!c) return;
+                    const ctx = c.getContext('2d');
+                    ctx?.clearRect(0, 0, c.width, c.height);
+                  }}
+                >
+                  🧹 Limpar
+                </button>
+              </div>
+              <canvas
+                ref={canvasDrawRef}
+                width={640}
+                height={320}
+                style={{
+                  width: '100%',
+                  height: 260,
+                  background: '#fff',
+                  border: '3px solid var(--line)',
+                  borderRadius: 18,
+                  touchAction: 'none',
+                }}
+                onPointerDown={(e) => {
+                  isDrawingRef.current = true;
+                  const c = canvasDrawRef.current;
+                  if (!c) return;
+                  const rect = c.getBoundingClientRect();
+                  const ctx = c.getContext('2d');
+                  if (!ctx) return;
+                  ctx.strokeStyle = drawColor;
+                  ctx.lineWidth = 8;
+                  ctx.lineCap = 'round';
+                  ctx.beginPath();
+                  ctx.moveTo(((e.clientX - rect.left) / rect.width) * c.width, ((e.clientY - rect.top) / rect.height) * c.height);
+                }}
+                onPointerMove={(e) => {
+                  if (!isDrawingRef.current) return;
+                  const c = canvasDrawRef.current;
+                  if (!c) return;
+                  const rect = c.getBoundingClientRect();
+                  const ctx = c.getContext('2d');
+                  if (!ctx) return;
+                  ctx.lineTo(((e.clientX - rect.left) / rect.width) * c.width, ((e.clientY - rect.top) / rect.height) * c.height);
+                  ctx.stroke();
+                }}
+                onPointerUp={() => {
+                  isDrawingRef.current = false;
+                }}
+              />
+            </div>
+          )}
+
+          {miniGame === 'piano' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 8 }}>
+              {[
+                ['Dó', 261.63, '#FF5A5A'],
+                ['Ré', 293.66, '#FF9F43'],
+                ['Mi', 329.63, '#FFD43B'],
+                ['Fá', 349.23, '#2EBF91'],
+                ['Sol', 392.0, '#4A9FF5'],
+                ['Lá', 440.0, '#9B7BF5'],
+                ['Si', 493.88, '#F06BA8'],
+              ].map(([nota, freq, hex]) => (
+                <button
+                  key={String(nota)}
+                  type="button"
+                  className="pcard"
+                  style={{
+                    minHeight: 150,
+                    background: String(hex),
+                    color: '#fff',
+                    borderColor: '#fff',
+                  }}
+                  onClick={() => playTone(Number(freq), 0.45, 'triangle')}
+                >
+                  <span className="pt">{nota}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 9. Mito ou Verdade */}
+      {activeTool === 'mitos' && (
+        <div className="widget">
+          <h3>🤔 Mito ou verdade?</h3>
+          <p className="sub">
+            Toque nos cartões para virar e descobrir ({Object.keys(flippedMitos).length} de {MITOS.length} descobertos).
+          </p>
+          <div className="mitos">
+            {MITOS.map((m, idx) => {
+              const flipped = !!flippedMitos[idx];
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  className={`flip ${flipped ? 'virado' : ''}`}
+                  onClick={() => setFlippedMitos((prev) => ({ ...prev, [idx]: !prev[idx] }))}
+                >
+                  <div className="in">
+                    <div className="fr">
+                      <span>{m.t}</span>
+                      <small>Toque para descobrir ↻</small>
+                    </div>
+                    <div className={`vs ${m.v ? 'verdade' : 'mito'}`}>
+                      <b>{m.v ? '✔ Verdade!' : '✖ Mito!'}</b>
+                      <span>{m.x}</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 10. Roleta e Brincadeiras */}
+      {activeTool === 'brincadeiras' && (
+        <div style={{ display: 'grid', gap: 18 }}>
+          <div className="roleta">
+            <span className="tag" style={{ background: '#fff' }}>🎡 Roleta do brincar sem tela</span>
+            <div className="disp">
+              <span>{BRINCADEIRAS[roletaIdx].e}</span>
+              <span>{BRINCADEIRAS[roletaIdx].nome}</span>
+            </div>
+            <p style={{ maxWidth: 520, margin: 0 }}>{BRINCADEIRAS[roletaIdx].como}</p>
+            <div className="meta-inline" style={{ justifyContent: 'center' }}>
+              <span>{BRINCADEIRAS[roletaIdx].area}</span>
+              <span>·</span>
+              <span>Material: {BRINCADEIRAS[roletaIdx].mat}</span>
+            </div>
+            <button
+              type="button"
+              className="btn coral"
+              disabled={spinning}
+              onClick={() => {
+                setSpinning(true);
+                let count = 0;
+                const id = window.setInterval(() => {
+                  setRoletaIdx(Math.floor(Math.random() * BRINCADEIRAS.length));
+                  count += 1;
+                  if (count >= 10) {
+                    window.clearInterval(id);
+                    setSpinning(false);
+                  }
+                }, 80);
+              }}
+            >
+              🎲 Sortear brincadeira
+            </button>
+          </div>
+
+          <div className="widget">
+            <h3>Todas as brincadeiras ({filteredBrincadeiras.length})</h3>
+            <div className="chips" style={{ margin: '10px 0 14px' }}>
+              {(
+                [
+                  ['todas', 'Todas as idades'],
+                  ['2-5', '2 a 5 anos'],
+                  ['6-9', '6 a 9 anos'],
+                  ['10+', '10+ anos'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={ageFilter === id}
+                  onClick={() => setAgeFilter(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {filteredBrincadeiras.map((b, i) => (
+              <details key={i} className="faq">
+                <summary>
+                  <span>
+                    {b.e} {b.nome} · <small style={{ color: 'var(--muted)' }}>{b.area}</small>
+                  </span>
+                </summary>
+                <div className="r">
+                  <p><b>Como brincar:</b> {b.como}</p>
+                  <p><b>Material:</b> {b.mat}</p>
+                  <p><b>Desenvolve:</b> {b.obj}</p>
+                </div>
+              </details>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 11. Materiais para imprimir */}
+      {activeTool === 'imprimir' && (
+        <div className="widget">
+          <h3>🖍️ Materiais para imprimir</h3>
+          <p className="sub">Toque em baixar para gerar a folha pronta para impressão A4.</p>
+          <div className="grid">
+            {IMPRIMIVEIS.map((item) => (
+              <div key={item.id} className="card">
+                <span className="ico" style={{ background: 'var(--sky-l)' }}>{item.e}</span>
+                <h3>{item.t}</h3>
+                <p>{item.d}</p>
+                <div className="btns" style={{ marginTop: 10 }}>
+                  <button
+                    type="button"
+                    className="btn sky sm"
+                    onClick={() => baixarImprimivel(item.id, item.t)}
+                  >
+                    📥 Baixar folha A4
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};

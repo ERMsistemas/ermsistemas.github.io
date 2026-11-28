@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { buildKnowledgeCatalog, searchPortalContent, normalizeText } from './knowledgeSearch';
+
+test('normalizeText removes Portuguese diacritics and lowercases', () => {
+  assert.equal(normalizeText('Atenção, Emoções e Diagnóstico!'), 'atencao, emocoes e diagnostico!');
+});
+
+test('buildKnowledgeCatalog indexes built-in and dynamic articles and studies', () => {
+  const catalog = buildKnowledgeCatalog({
+    artigos: [
+      {
+        id: 'art-dyn-1',
+        area: 'psicologia',
+        titulo: 'Sono tranquilo na infância',
+        resumo: 'Rotina noturna acolhedora sem telas antes de dormir.',
+        conteudo: 'Desligar telas uma hora antes ajuda na produção de melatonina.',
+      },
+    ],
+    estudos: [
+      {
+        id: 'est-dyn-1',
+        area: 'neurodiversidade',
+        titulo: 'Estudo sobre integração sensorial escolar',
+        autor: 'Equipe Ludicamente',
+        ano: '2026',
+        resumo: 'Adaptações simples na sala de aula reduzem sobrecarga.',
+        conteudo: 'Uso de abafadores e pausas sensoriais melhora foco.',
+      },
+    ],
+  });
+
+  assert.ok(catalog.some((d) => d.id === 'crise' && d.kind === 'artigo'));
+  assert.ok(catalog.some((d) => d.id === 'est-telas-sbp' && d.kind === 'estudo'));
+  assert.ok(catalog.some((d) => d.id === 'art-dyn-1' && d.route === 'artigo-remoto:art-dyn-1'));
+  assert.ok(catalog.some((d) => d.id === 'est-dyn-1' && d.route === 'estudo-remoto:est-dyn-1'));
+});
+
+test('searchPortalContent finds matching studies, articles, and tools', () => {
+  const catalog = buildKnowledgeCatalog();
+  const telaResults = searchPortalContent('controle parental telas sono', catalog);
+  assert.ok(telaResults.length > 0);
+  assert.equal(telaResults[0].id, 'est-telas-sbp');
+
+  const criseResults = searchPortalContent('crise birra desregulacao', catalog);
+  assert.ok(criseResults.some((d) => d.id === 'crise'));
+  assert.ok(criseResults.some((d) => d.id === 'c-crise'));
+
+  const pageResults = searchPortalContent('indicadores alcance educacional', catalog);
+  assert.ok(pageResults.some((d) => d.route === 'pagina:indicadores'));
+
+  const redeResults = searchPortalContent('rede de apoio instituicoes', catalog);
+  assert.ok(redeResults.some((d) => d.route === 'pagina:rede-de-apoio'));
+});

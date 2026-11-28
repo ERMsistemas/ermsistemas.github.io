@@ -1,3 +1,54 @@
-# Ludicamente
+# Ludicamente – Orientação Parental | V0.4.1
 
-Projeto de orientação parental. Repositório inicializado para importar a prévia V0.4.1.
+**Prévia técnica de desenvolvimento, não homologada para produção.** Base: ZIP V0.0, preservado separadamente. Referência de desenvolvimento: Relatório Mestre RM 1.0 e Kanban Ludicamente. A identidade visual definitiva e as funcionalidades faltantes serão implementadas nas próximas versões.
+
+## Executar em ambiente de desenvolvimento
+
+Pré-requisitos: Node.js 22 (>=22.12), Bun instalado, acesso ao registry das dependências. O manifesto foi reduzido a 11 dependências diretas e o lockfile foi revisado offline a partir das resoluções originais. A instalação congelada ainda não foi validada pelo Bun. Não misture npm e Bun.
+
+```bash
+bun --version
+node --version
+bun install --frozen-lockfile
+bun run verify:preview
+bun run dev
+```
+
+Abra o endereço exibido pelo Vite. Para verificar e gerar os arquivos estáticos:
+
+```bash
+bun run check
+bun run preview
+```
+
+`check` roda verificação de isolamento, typecheck, testes, build e verificação do resultado. O workflow `.github/workflows/ci.yml` gera um artefato de CI. O workflow `.github/workflows/pages.yml` publica a prévia na branch main após as verificações. Confirme a versão de Bun que passar no CI e fixe-a em etapa posterior. Não há `dist` pré-compilado nesta entrega, pois não foi possível instalar as dependências.
+
+## Navegação para hospedagem estática
+
+Vite `base: './'`, navegação por hash e arquivo `.nojekyll`. Exemplos após instalação:
+
+- `#inicio`, `#paginas`, `#paginas/autismo`
+- `#crianca/prancha`, `#familia/jornada`
+- `#familia/duvidas/0`, `#familia/glossario/1`
+- `#aprender/ler`, `#conteudo/artigo/crise`, `#busca`
+
+Configure Pages com GitHub Actions para servir o `dist/` gerado pelo workflow de publicação após os testes e valide URLs de projeto, recarga, voltar/avançar e recursos em subdiretório. A prévia pública foi autorizada para testes, sem dados pessoais ou serviços de backend. `noindex` e `robots.txt` não são controle de acesso. Repositório: https://github.com/ludica-mente/ludica-mente.github.io.
+
+## Backend
+
+A prévia não inicializa Firebase nem executa Express ou APIs de IA. As integrações antigas foram retiradas da árvore ativa e permanecem no ZIP V0.0 privado. A camada `src/services/preview.ts` rejeita operações remotas, sem sucesso fictício. Administração, acesso restrito de famílias, indicadores remotos, agendamentos, mensagens, avaliações online, checklist de consulta e IA ficam indisponíveis. Não introduzir chaves de IA ou credenciais no frontend. A arquitetura Supabase e o roteador de cotas permanecem etapas futuras, com autorização e validação próprias. Não insira dados pessoais nesta prévia. Links e fontes externos do conteúdo podem exigir rede.
+
+Os relatórios internos de auditoria e continuidade são preservados no Drive privado do projeto. Os materiais educativos exigem revisão editorial e de autoria; o visualizador será implementado na V0.6.
+
+## Teste adicional de navegador (após build)
+
+```bash
+python -m pip install playwright==1.57.0
+python -m playwright install chromium
+python scripts/browser-smoke.py
+```
+
+A suíte utiliza o dist local sob um subdiretório, bloqueia chamadas externas e não publica o site. Em ambiente offline, com TypeScript global disponível: `TYPESCRIPT_PATH=$(npm root -g)/typescript node scripts/test-offline.cjs`. Isso não substitui o build nem o typecheck.
+
+## Prévia pública
+Os cinco PDFs originais permanecem no cofre privado até a integração e revisão editorial. A apresentação profissional e os locais de atendimento específicos estão pendentes de confirmação. Esta prévia não oferece atendimento clínico ou agendamento.

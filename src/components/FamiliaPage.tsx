@@ -1,0 +1,935 @@
+import React, { useMemo, useState } from 'react';
+import { isGoal, parseStoredArray } from '../utils/localStorage';
+import {
+  CHECK_ITENS,
+  DIREITOS,
+  FAQ,
+  GLOSSARIO,
+  QUIZ,
+  SECOES_FAM,
+  TRILHAS,
+} from '../data/portalData';
+import {
+  PREVIEW_MESSAGE,
+  AgendamentoPublicoStatus,
+  RemoteEvento,
+  SiteConfigData,
+  createAppointmentAtomic,
+  lookupAppointmentByCode,
+  submitSugestao,
+  updatePublicAppointmentByCode,
+} from '../services/preview';
+import {
+  SERVICE_OPTIONS,
+  getAvailableSlotsForDate,
+  getNextBusinessDays,
+} from '../utils/appointmentRules';
+
+interface FamiliaPageProps {
+  activeSec: string | null;
+  activeItem?: number | null;
+  onSelectSec: (secId: string | null) => void;
+  config: SiteConfigData | null;
+  eventos: RemoteEvento[];
+  busySlotIds: string[];
+  readIds: string[];
+  onOpenRoute: (route: string) => void;
+  onOpenAiChat: (initialPrompt?: string) => void;
+  onToast: (msg: string) => void;
+}
+
+const GOALS_KEY = 'ludicamente.metas';
+const CHECK_KEY = 'ludicamente.check';
+const NOTES_KEY = 'ludicamente.checknotes';
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+export const FamiliaPage: React.FC<FamiliaPageProps> = ({
+  activeSec,
+  activeItem,
+  onSelectSec,
+  config,
+  eventos,
+  busySlotIds,
+  readIds,
+  onOpenRoute,
+  onOpenAiChat,
+  onToast,
+}) => {
+  // Minha jornada state
+  const [metas, setMetas] = useState<Array<{ id: string; text: string; done: boolean }>>(() => {
+    try {
+      const raw = localStorage.getItem(GOALS_KEY);
+      return parseStoredArray(raw, isGoal);
+    } catch {
+      return [];
+    }
+  });
+  const [newMeta, setNewMeta] = useState('');
+
+  // Checklist da consulta permanece desativado na prévia; não carregar notas antigas.
+  const [checkedItems, setCheckedItems] = useState<Record<number, boolean>>({});
+  const [consultNotes, setConsultNotes] = useState('');
+
+  // Glossário
+  const [glosQuery, setGlosQuery] = useState('');
+
+  // Quiz para os pais
+  const [quizIdx, setQuizIdx] = useState(0);
+  const [quizScore, setQuizScore] = useState(0);
+  const [quizAnswer, setQuizAnswer] = useState<number | null>(null);
+  const [quizFinished, setQuizFinished] = useState(false);
+
+  // Mensagem anônima
+  const [sugTipo, setSugTipo] = useState<'Dúvida' | 'Sugestão de tema' | 'Elogio' | 'Outro'>('Dúvida');
+  const [sugTexto, setSugTexto] = useState('');
+  const [sugSending, setSugSending] = useState(false);
+
+  // Agenda & Agendamento Online
+  const nextDays = useMemo(() => getNextBusinessDays(new Date(), 10), []);
+  const [agNome, setAgNome] = useState('');
+  const [agTel, setAgTel] = useState('');
+  const [agIdade, setAgIdade] = useState('');
+  const [agServico, setAgServico] = useState<string>(SERVICE_OPTIONS[0]);
+  const [agData, setAgData] = useState<string>(nextDays[0] || new Date().toISOString().slice(0, 10));
+  const [agHora, setAgHora] = useState<string>('09:00');
+  const [agObs, setAgObs] = useState('');
+  const [agSubmitting, setAgSubmitting] = useState(false);
+  const [agResult, setAgResult] = useState<AgendamentoPublicoStatus | null>(null);
+
+  // Consulta / Remarcação por código
+  const [lookupCode, setLookupCode] = useState('');
+  const [lookupResult, setLookupResult] = useState<AgendamentoPublicoStatus | null>(null);
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [reschedData, setReschedData] = useState(nextDays[1] || nextDays[0] || '');
+  const [reschedHora, setReschedHora] = useState('14:00');
+
+  const availableSlots = useMemo(
+    () => getAvailableSlotsForDate(agData, busySlotIds),
+    [agData, busySlotIds]
+  );
+
+  const reschedSlots = useMemo(
+    () => getAvailableSlotsForDate(reschedData, busySlotIds),
+    [reschedData, busySlotIds]
+  );
+
+  const todayIso = new Date().toLocaleDateString('sv-SE');
+  const sortedEventos = useMemo(
+    () =>
+      [...eventos]
+        .filter((e) => !e.data || e.data >= todayIso)
+        .sort((a, b) => (a.data + (a.hora || '')).localeCompare(b.data + (b.hora || ''))),
+    [eventos, todayIso]
+  );
+
+  const saveMetas = (next: Array<{ id: string; text: string; done: boolean }>) => {
+    setMetas(next);
+    try {
+      localStorage.setItem(GOALS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleBookAppointment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAgSubmitting(true);
+    try {
+      const chosenHora = availableSlots.includes(agHora) ? agHora : availableSlots[0] || agHora;
+      const created = await createAppointmentAtomic(
+        {
+          nomeResponsavel: agNome,
+          telefone: agTel,
+          idadeCrianca: agIdade,
+          servico: agServico,
+          data: agData,
+          hora: chosenHora,
+          observacao: agObs,
+        },
+        'portal'
+      );
+      setAgResult(created);
+      setLookupResult(created);
+      setLookupCode(created.codigo);
+      setAgObs('');
+      onToast(`✅ Horário reservado! Código ${created.codigo}`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Não foi possível concluir o agendamento.');
+    } finally {
+      setAgSubmitting(false);
+    }
+  };
+
+  const handleLookup = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLookupLoading(true);
+    try {
+      const found = await lookupAppointmentByCode(lookupCode);
+      setLookupResult(found);
+      if (!found) {
+        onToast('Código não encontrado. Confira se digitou no formato LUD-XXXXXX.');
+      }
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Erro ao consultar código.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleReschedule = async () => {
+    if (!lookupResult) return;
+    setLookupLoading(true);
+    try {
+      const chosen = reschedSlots.includes(reschedHora) ? reschedHora : reschedSlots[0] || reschedHora;
+      const updated = await updatePublicAppointmentByCode(lookupResult.codigo, {
+        data: reschedData,
+        hora: chosen,
+      });
+      setLookupResult(updated);
+      onToast(`🗓️ Remarcado para ${updated.data} às ${updated.hora}.`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Não foi possível remarcar.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  const handleCancelAppointment = async () => {
+    if (!lookupResult) return;
+    setLookupLoading(true);
+    try {
+      const updated = await updatePublicAppointmentByCode(lookupResult.codigo, {
+        status: 'cancelado',
+      });
+      setLookupResult(updated);
+      onToast(`Agendamento ${updated.codigo} cancelado.`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'Não foi possível cancelar.');
+    } finally {
+      setLookupLoading(false);
+    }
+  };
+
+  if (activeSec && ['agenda', 'mensagem', 'checklist', 'contato'].includes(activeSec)) {
+    return <section className="page"><button type="button" className="btn sm" onClick={() => onSelectSec(null)}>← Para a família</button><div className="widget"><h3>Recurso em preparação</h3><p>{PREVIEW_MESSAGE}</p><p>Não informe dados pessoais ou informações de saúde nesta prévia.</p></div></section>;
+  }
+
+  if (!activeSec) {
+    return (
+      <section className="page" aria-label="Para a família">
+        <div className="banner" style={{ background: 'linear-gradient(135deg, var(--pink-l), var(--sun-l))' }}>
+          <div className="big">💛</div>
+          <div>
+            <h1>Para a família</h1>
+            <p>Apoio, direitos, agenda de atendimentos, trilhas e dúvidas respondidas com carinho.</p>
+          </div>
+        </div>
+
+        <div className="fgrade" style={{ marginTop: 18 }}>
+          {SECOES_FAM.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className="fcard"
+              style={{ background: `var(--${s.cor}-l)` }}
+              onClick={() => onSelectSec(s.id)}
+            >
+              <span className="ico">{s.e}</span>
+              <h3>{s.t}</h3>
+              <p>{s.d}</p>
+            </button>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  const currentMeta = SECOES_FAM.find((s) => s.id === activeSec);
+
+  return (
+    <section className="page" aria-label={currentMeta?.t || 'Para a família'}>
+      <div className="voltar-bar">
+        <button type="button" className="btn sm" onClick={() => onSelectSec(null)}>
+          ← Tudo de Para a família
+        </button>
+        {currentMeta ? (
+          <span className="tag" style={{ background: `var(--${currentMeta.cor}-l)`, color: 'var(--ink)' }}>
+            {currentMeta.e} {currentMeta.t}
+          </span>
+        ) : null}
+      </div>
+
+      {/* 1. Minha jornada */}
+      {activeSec === 'jornada' && (
+        <div className="widget">
+          <h3>🌱 Minha jornada</h3>
+          <p className="sub">Acompanhe leituras concluídas e metas práticas da sua família (salvas só no seu aparelho).</p>
+
+          <div className="selos" style={{ marginBottom: 16 }}>
+            <span>⭐ {readIds.length} artigos lidos</span>
+            <span>🎯 {metas.filter((m) => m.done).length} metas concluídas</span>
+          </div>
+
+          <form
+            className="form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newMeta.trim()) return;
+              saveMetas([...metas, { id: `m-${Date.now()}`, text: newMeta.trim(), done: false }]);
+              setNewMeta('');
+            }}
+          >
+            <div style={{ display: 'flex', gap: 8 }}>
+              <input
+                type="text"
+                value={newMeta}
+                onChange={(e) => setNewMeta(e.target.value)}
+                placeholder="Ex.: Testar o timer visual antes de desligar a TV..."
+              />
+              <button type="submit" className="btn pink sm">
+                + Meta
+              </button>
+            </div>
+          </form>
+
+          <div style={{ display: 'grid', gap: 8, marginTop: 14 }}>
+            {metas.length === 0 ? (
+              <div className="vazio">Nenhuma meta pessoal criada ainda.</div>
+            ) : (
+              metas.map((m) => (
+                <div
+                  key={m.id}
+                  className="card"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: m.done ? 'var(--mint-l)' : '#fff',
+                  }}
+                >
+                  <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 700, cursor: 'pointer' }}>
+                    <input
+                      type="checkbox"
+                      checked={m.done}
+                      onChange={() =>
+                        saveMetas(metas.map((x) => (x.id === m.id ? { ...x, done: !x.done } : x)))
+                      }
+                    />
+                    <span style={{ textDecoration: m.done ? 'line-through' : 'none' }}>{m.text}</span>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn ghost sm"
+                    onClick={() => saveMetas(metas.filter((x) => x.id !== m.id))}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 2. Trilhas de aprendizado */}
+      {activeSec === 'trilhas' && (
+        <div className="grid">
+          {TRILHAS.map((tr) => {
+            const doneCount = tr.passos.filter(
+              ([kind, targetId]) => kind === 'artigo' && readIds.includes(targetId)
+            ).length;
+            return (
+              <div key={tr.id} className="widget">
+                <span className="tag" style={{ background: `var(--${tr.cor}-l)` }}>
+                  {tr.e} Trilha guiada
+                </span>
+                <h3 style={{ marginTop: 8 }}>{tr.nome}</h3>
+                <p className="sub">{tr.desc}</p>
+                <div style={{ display: 'grid', gap: 8 }}>
+                  {tr.passos.map(([kind, targetId, label], i) => {
+                    const isRead = kind === 'artigo' && readIds.includes(targetId);
+                    return (
+                      <button
+                        key={i}
+                        type="button"
+                        className="atalho"
+                        style={{ background: isRead ? 'var(--mint-l)' : 'var(--bg)' }}
+                        onClick={() => {
+                          if (kind === 'artigo') onOpenRoute(`artigo:${targetId}`);
+                          else if (kind === 'hist') onOpenRoute('crianca:historias');
+                          else if (kind === 'tab') onSelectSec(targetId);
+                        }}
+                      >
+                        <span>{isRead ? '✔' : `${i + 1}.`}</span>
+                        <span>{label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="nota" style={{ marginBottom: 0 }}>
+                  Progresso nesta trilha: {doneCount} de {tr.passos.length} passos
+                </p>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* 3. Direitos */}
+      {activeSec === 'direitos' && (
+        <div className="grid">
+          {DIREITOS.map((d) => (
+            <div key={d.id} className="widget">
+              <div style={{ fontSize: '2rem' }}>{d.e}</div>
+              <h3>{d.titulo}</h3>
+              <span className="tag" style={{ background: 'var(--sky-l)', marginBottom: 8 }}>
+                {d.lei}
+              </span>
+              <p><b>O que garante:</b> {d.oque}</p>
+              <p><b>Quem tem direito:</b> {d.quem}</p>
+              <p><b>Onde buscar:</b> {d.onde}</p>
+              <div className="btns">
+                {d.links.map(([label, url]) => (
+                  <a
+                    key={url}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn sky sm"
+                  >
+                    {label} ↗
+                  </a>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 4. Agenda & Agendamentos */}
+      {activeSec === 'agenda' && (
+        <div style={{ display: 'grid', gap: 18 }}>
+          <div className="two">
+            <div className="widget">
+              <h3>📅 Agendar atendimento</h3>
+              <p className="sub">
+                Reserve um horário diretamente no portal ou converse com o{' '}
+                <button
+                  type="button"
+                  onClick={() => onOpenAiChat('Quero agendar um horário!')}
+                  style={{ background: 'none', border: 'none', padding: 0, textDecoration: 'underline', fontWeight: 800, color: 'var(--coral)' }}
+                >
+                  Brotinho IA pelo chatbot
+                </button>.
+              </p>
+
+              <form className="form" onSubmit={handleBookAppointment}>
+                <label>
+                  Nome da mãe ou responsável *
+                  <input
+                    type="text"
+                    required
+                    value={agNome}
+                    onChange={(e) => setAgNome(e.target.value)}
+                    placeholder="Ex.: Maria Oliveira"
+                  />
+                </label>
+
+                <div className="lin">
+                  <label>
+                    Telefone / WhatsApp *
+                    <input
+                      type="tel"
+                      required
+                      value={agTel}
+                      onChange={(e) => setAgTel(e.target.value)}
+                      placeholder="(91) 99999-9999"
+                    />
+                  </label>
+                  <label>
+                    Idade da criança
+                    <input
+                      type="text"
+                      value={agIdade}
+                      onChange={(e) => setAgIdade(e.target.value)}
+                      placeholder="Ex.: 5 anos"
+                    />
+                  </label>
+                </div>
+
+                <label>
+                  Tipo de atendimento *
+                  <select value={agServico} onChange={(e) => setAgServico(e.target.value)}>
+                    {SERVICE_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <div className="lin">
+                  <label>
+                    Data *
+                    <input
+                      type="date"
+                      required
+                      min={todayIso}
+                      value={agData}
+                      onChange={(e) => setAgData(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Horário disponível *
+                    <select
+                      value={availableSlots.includes(agHora) ? agHora : availableSlots[0] || ''}
+                      onChange={(e) => setAgHora(e.target.value)}
+                      disabled={availableSlots.length === 0}
+                    >
+                      {availableSlots.length === 0 ? (
+                        <option value="">Sem horários livres neste dia</option>
+                      ) : (
+                        availableSlots.map((slot) => (
+                          <option key={slot} value={slot}>
+                            {slot}
+                          </option>
+                        ))
+                      )}
+                    </select>
+                  </label>
+                </div>
+
+                <label>
+                  Observação breve (opcional)
+                  <textarea
+                    rows={2}
+                    value={agObs}
+                    onChange={(e) => setAgObs(e.target.value)}
+                    placeholder="Conte brevemente o motivo do atendimento..."
+                  />
+                </label>
+
+                <button
+                  type="submit"
+                  className="btn coral"
+                  disabled={agSubmitting || availableSlots.length === 0}
+                >
+                  {agSubmitting ? 'Reservando...' : '✅ Confirmar solicitação de agendamento'}
+                </button>
+              </form>
+
+              {agResult ? (
+                <div className="dica" style={{ background: 'var(--mint-l)', marginBottom: 0 }}>
+                  🎉 Agendamento registrado! Guarde seu código: <b>{agResult.codigo}</b>
+                  <br />
+                  <small>
+                    {agResult.servico} · {agResult.data} às {agResult.hora} · Status: {agResult.status}
+                  </small>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="widget">
+              <h3>🔎 Consultar, remarcar ou cancelar</h3>
+              <p className="sub">Informe o código LUD-XXXXXX recebido ao agendar.</p>
+              <form className="form" onSubmit={handleLookup}>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <input
+                    type="text"
+                    value={lookupCode}
+                    onChange={(e) => setLookupCode(e.target.value.toUpperCase())}
+                    placeholder="Ex.: LUD-AB12CD"
+                  />
+                  <button type="submit" className="btn sky sm" disabled={lookupLoading}>
+                    Buscar
+                  </button>
+                </div>
+              </form>
+
+              {lookupResult ? (
+                <div style={{ background: 'var(--bg)', borderRadius: 18, padding: 14, marginTop: 14 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <b>Código: {lookupResult.codigo}</b>
+                    <span className="tag" style={{ background: '#fff' }}>
+                      {lookupResult.status.toUpperCase()}
+                    </span>
+                  </div>
+                  <p style={{ margin: '6px 0' }}>
+                    <b>Serviço:</b> {lookupResult.servico}
+                    <br />
+                    <b>Quando:</b> {lookupResult.data} às {lookupResult.hora}
+                  </p>
+
+                  {lookupResult.status !== 'cancelado' && lookupResult.status !== 'concluido' ? (
+                    <div style={{ marginTop: 10, display: 'grid', gap: 8 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <input
+                          type="date"
+                          min={todayIso}
+                          value={reschedData}
+                          onChange={(e) => setReschedData(e.target.value)}
+                        />
+                        <select
+                          value={reschedSlots.includes(reschedHora) ? reschedHora : reschedSlots[0] || ''}
+                          onChange={(e) => setReschedHora(e.target.value)}
+                        >
+                          {reschedSlots.map((s) => (
+                            <option key={s} value={s}>
+                              {s}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="btns" style={{ marginTop: 4 }}>
+                        <button
+                          type="button"
+                          className="btn mint sm"
+                          disabled={lookupLoading || reschedSlots.length === 0}
+                          onClick={handleReschedule}
+                        >
+                          🔄 Remarcar
+                        </button>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          disabled={lookupLoading}
+                          onClick={handleCancelAppointment}
+                        >
+                          ✖ Cancelar horário
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="widget">
+            <h3>🗓️ Próximos grupos e eventos do portal</h3>
+            {sortedEventos.length === 0 ? (
+              <div className="vazio" style={{ marginTop: 10 }}>
+                Nenhum encontro coletivo publicado no momento. Você pode solicitar atendimento individual acima.
+              </div>
+            ) : (
+              <div style={{ display: 'grid', gap: 10, marginTop: 12 }}>
+                {sortedEventos.map((ev) => {
+                  const [, m, d] = (ev.data || '').split('-');
+                  return (
+                    <div key={ev.id} className="evento">
+                      <div className="dt">
+                        <b>{d ? Number(d) : '•'}</b>
+                        <small>{m ? MESES[Number(m) - 1] : ''}</small>
+                      </div>
+                      <div>
+                        <h3>{ev.titulo}</h3>
+                        {ev.hora ? <p>🕘 {ev.hora}</p> : null}
+                        {ev.local ? <p>📍 {ev.local}</p> : null}
+                        {ev.descricao ? <p>{ev.descricao}</p> : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* 5. Checklist da consulta */}
+      {activeSec === 'checklist' && (
+        <div className="widget">
+          <h3>📋 Checklist da consulta</h3>
+          <p className="sub">Marque o que já separou e anote suas perguntas antes da consulta.</p>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {CHECK_ITENS.map((item, idx) => (
+              <label
+                key={idx}
+                className="card"
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 10,
+                  background: checkedItems[idx] ? 'var(--mint-l)' : 'var(--bg)',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={!!checkedItems[idx]}
+                  onChange={() => {
+                    const next = { ...checkedItems, [idx]: !checkedItems[idx] };
+                    setCheckedItems(next);
+                    localStorage.setItem(CHECK_KEY, JSON.stringify(next));
+                  }}
+                />
+                <span style={{ fontWeight: 700 }}>{item}</span>
+              </label>
+            ))}
+          </div>
+          <label style={{ display: 'grid', gap: 6, marginTop: 14, fontWeight: 800 }}>
+            Minhas perguntas para a equipe:
+            <textarea
+              rows={4}
+              value={consultNotes}
+              onChange={(e) => {
+                setConsultNotes(e.target.value);
+                localStorage.setItem(NOTES_KEY, e.target.value);
+              }}
+              placeholder="Escreva aqui observações sobre sono, escola, crises ou alimentação..."
+            />
+          </label>
+        </div>
+      )}
+
+      {/* 6. Dúvidas frequentes */}
+      {activeSec === 'duvidas' && (
+        <div className="widget">
+          <h3>💬 Dúvidas frequentes</h3>
+          <p className="sub">Respostas diretas para as perguntas mais comuns das famílias.</p>
+          {FAQ.map(([q, r], idx) => (
+            <details key={idx} className="faq" open={activeItem === idx ? true : undefined}>
+              <summary>{q}</summary>
+              <div className="r">{r}</div>
+            </details>
+          ))}
+        </div>
+      )}
+
+      {/* 7. Glossário */}
+      {activeSec === 'glossario' && (
+        <div className="widget">
+          <h3>📘 Glossário</h3>
+          <p className="sub">Termos técnicos explicados em linguagem simples.</p>
+          {activeItem != null && GLOSSARIO[activeItem] && <div className="card"><h3>{GLOSSARIO[activeItem][0]}</h3><p>{GLOSSARIO[activeItem][1]}</p></div>}
+          <input
+            type="search"
+            value={glosQuery}
+            onChange={(e) => setGlosQuery(e.target.value)}
+            placeholder="Filtrar palavra (ex.: ABA, PEI, ecolalia, meltdown...)"
+            style={{ marginBottom: 14 }}
+          />
+          <div className="grid">
+            {GLOSSARIO.filter(
+              ([t, d]) =>
+                !glosQuery.trim() ||
+                t.toLowerCase().includes(glosQuery.toLowerCase()) ||
+                d.toLowerCase().includes(glosQuery.toLowerCase())
+            ).map(([term, desc]) => (
+              <div key={term} className="card">
+                <h3>{term}</h3>
+                <p>{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* 8. Quiz para os pais */}
+      {activeSec === 'quiz' && (
+        <div className="widget">
+          <h3>🧠 Quiz para os pais</h3>
+          {quizFinished ? (
+            <div style={{ textAlign: 'center', padding: 18 }}>
+              <h2>🎉 Você acertou {quizScore} de {QUIZ.length}!</h2>
+              <p className="sub">Cada situação cotidiana é uma chance de aprender com afeto e segurança.</p>
+              <button
+                type="button"
+                className="btn lav"
+                onClick={() => {
+                  setQuizIdx(0);
+                  setQuizScore(0);
+                  setQuizAnswer(null);
+                  setQuizFinished(false);
+                }}
+              >
+                ↺ Refazer quiz
+              </button>
+            </div>
+          ) : (
+            (() => {
+              const q = QUIZ[quizIdx];
+              return (
+                <div>
+                  <span className="tag" style={{ background: 'var(--lav-l)' }}>
+                    Pergunta {quizIdx + 1} de {QUIZ.length}
+                  </span>
+                  <h3 style={{ marginTop: 10 }}>{q.q}</h3>
+                  <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
+                    {q.ops.map((op, i) => {
+                      const picked = quizAnswer === i;
+                      const isRight = i === q.c;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          className="card"
+                          disabled={quizAnswer !== null}
+                          style={{
+                            background:
+                              quizAnswer === null
+                                ? 'var(--bg)'
+                                : isRight
+                                  ? 'var(--mint-l)'
+                                  : picked
+                                    ? 'var(--coral-l)'
+                                    : '#fff',
+                            borderColor: picked ? 'var(--ink)' : 'transparent',
+                          }}
+                          onClick={() => {
+                            setQuizAnswer(i);
+                            if (i === q.c) setQuizScore((s) => s + 1);
+                          }}
+                        >
+                          <b>{op}</b>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {quizAnswer !== null ? (
+                    <div className="dica">
+                      <p style={{ margin: '0 0 8px' }}>{q.exp}</p>
+                      <div className="btns" style={{ marginTop: 8 }}>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          onClick={() => onOpenRoute(`artigo:${q.ref}`)}
+                        >
+                          📖 Ler artigo: {q.rt}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn lav sm"
+                          onClick={() => {
+                            if (quizIdx + 1 >= QUIZ.length) {
+                              setQuizFinished(true);
+                            } else {
+                              setQuizIdx((x) => x + 1);
+                              setQuizAnswer(null);
+                            }
+                          }}
+                        >
+                          {quizIdx + 1 >= QUIZ.length ? 'Ver resultado' : 'Próxima pergunta →'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })()
+          )}
+        </div>
+      )}
+
+      {/* 9. Mande sua dúvida ou sugestão */}
+      {activeSec === 'mensagem' && (
+        <div className="widget">
+          <h3>💌 Mande sua dúvida ou sugestão</h3>
+          <p className="sub">Mensagem anônima para a equipe preparar novos artigos ou responder nos grupos.</p>
+          <form
+            className="form"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSugSending(true);
+              try {
+                await submitSugestao(sugTipo, sugTexto);
+                setSugTexto('');
+                onToast('💌 Mensagem enviada! Muito obrigada por compartilhar.');
+              } catch (err) {
+                onToast(err instanceof Error ? err.message : 'Erro ao enviar.');
+              } finally {
+                setSugSending(false);
+              }
+            }}
+          >
+            <label>
+              Tipo de mensagem
+              <select
+                value={sugTipo}
+                onChange={(e) => setSugTipo(e.target.value as typeof sugTipo)}
+              >
+                <option value="Dúvida">Dúvida</option>
+                <option value="Sugestão de tema">Sugestão de tema</option>
+                <option value="Elogio">Elogio</option>
+                <option value="Outro">Outro</option>
+              </select>
+            </label>
+            <label>
+              Sua mensagem (sem dados pessoais ou nome completo)
+              <textarea
+                rows={4}
+                required
+                value={sugTexto}
+                onChange={(e) => setSugTexto(e.target.value)}
+                placeholder="Escreva sua dúvida ou tema que gostaria de ver por aqui..."
+              />
+            </label>
+            <button type="submit" className="btn pink" disabled={sugSending}>
+              {sugSending ? 'Enviando...' : '📨 Enviar mensagem anônima'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* 10. Contato */}
+      {activeSec === 'contato' && (
+        <div className="widget">
+          <h3>📞 Contato e locais de atendimento</h3>
+          <p className="sub">Informações atualizadas pela equipe do portal.</p>
+          <ul className="lista-ic">
+            <li>
+              <span className="i" style={{ background: 'var(--coral-l)' }}>📍</span>
+              <span>
+                <b>Onde atendemos</b>
+                <br />
+                {config?.local || 'Local de atendimento a confirmar'}
+              </span>
+            </li>
+            <li>
+              <span className="i" style={{ background: 'var(--sun-l)' }}>🕘</span>
+              <span>
+                <b>Horários</b>
+                <br />
+                {config?.horario || 'Segunda a sexta, 09:00 às 17:30'}
+              </span>
+            </li>
+            {config?.whatsapp ? (
+              <li>
+                <span className="i" style={{ background: 'var(--mint-l)' }}>💬</span>
+                <span>
+                  <b>WhatsApp</b>
+                  <br />
+                  {config.whatsapp}
+                </span>
+              </li>
+            ) : null}
+            {config?.instagram ? (
+              <li>
+                <span className="i" style={{ background: 'var(--pink-l)' }}>📱</span>
+                <span>
+                  <b>Instagram</b>
+                  <br />
+                  {config.instagram}
+                </span>
+              </li>
+            ) : null}
+          </ul>
+          <div className="btns" style={{ marginTop: 16 }}>
+            <button type="button" className="btn coral sm" onClick={() => onSelectSec('agenda')}>
+              📅 Agendar horário online
+            </button>
+            <button
+              type="button"
+              className="btn lav sm"
+              onClick={() => onOpenAiChat('Quero agendar um horário de orientação parental.')}
+            >
+              🤖 Falar com Brotinho IA
+            </button>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+};

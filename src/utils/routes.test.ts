@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseHash,catalogRouteToHash,overlayHash} from './routes';
+import {buildKnowledgeCatalog} from './knowledgeSearch';
+import {PLATFORM_PAGES} from '../data/pagesData';
+import {FERRAMENTAS,SECOES_FAM} from '../data/portalData';
+test('empty, malformed and unknown routes recover safely',()=>{for(const h of ['', '#inexistente','#%zz','#conteudo/__proto__/x'])assert.equal(parseHash(h).tab,'inicio');});
+test('all 15 portal pages retain their ids',()=>{for(const p of PLATFORM_PAGES)assert.equal(parseHash(`#paginas/${p.id}`).page,p.id);});
+test('all 11 tools and 10 family sections retain their ids',()=>{for(const p of FERRAMENTAS)assert.equal(parseHash(`#crianca/${p.id}`).tool,p.id);for(const p of SECOES_FAM)assert.equal(parseHash(`#familia/${p.id}`).section,p.id);});
+test('FAQ and glossary deep links preserve the third segment',()=>{assert.equal(parseHash(catalogRouteToHash('familia:duvidas:0')!).item,0);assert.equal(parseHash(catalogRouteToHash('familia:glossario:1')!).item,1);assert.equal(parseHash('#familia/glossario/9999').item,null);});
+test('all local catalog routes resolve to a valid destination',()=>{for(const d of buildKnowledgeCatalog({})){const hash=catalogRouteToHash(d.route);assert.ok(hash,`${d.id} ${d.route}`);assert.notEqual(parseHash(hash!).tab,'inicio');}});
+test('remote documents and unknown ids cannot be opened in preview',()=>{assert.equal(catalogRouteToHash('artigo-remoto:private'),null);assert.equal(catalogRouteToHash('artigo:unknown'),null);assert.equal(parseHash('#conteudo/artigo/unknown').modal,null);});
+test('modal and filter are recoverable on reload',()=>{assert.equal(parseHash('#busca').modal?.kind,'busca');assert.deepEqual(parseHash('#conteudo/artigo/crise').modal,{kind:'artigo',id:'crise'});assert.equal(parseHash('#aprender/assistir').filter,'assistir');});
+
+test('overlay keeps a safe return route and rejects external destinations',()=>{const h=overlayHash('#conteudo/artigo/crise','#familia/jornada'); const r=parseHash(h);assert.equal(r.tab,'familia');assert.equal(r.section,'jornada');assert.equal(r.returnHash,'#familia/jornada');assert.equal(parseHash('#busca?from=https%3A%2F%2Fexample.org').returnHash,'#inicio');assert.equal(parseHash(overlayHash('#busca',h)).returnHash,'#familia/jornada');});
+test('unexpected trailing segments do not activate a specific page or tool',()=>{assert.equal(parseHash('#paginas/autismo/extra').page,null);assert.equal(parseHash('#crianca/prancha/extra').tool,null);assert.equal(parseHash('#aprender/ler/extra').filter,'todos');assert.equal(parseHash('#familia/duvidas/0/extra').section,null);});

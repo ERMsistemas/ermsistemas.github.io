@@ -261,7 +261,7 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
               </div>
               <div className="widget">
                 <h3>🌱 Cada criança tem o seu ritmo</h3>
-                <p style={{ margin: 0, color: '#4a4566' }}>
+                <p style={{ margin: 0, color: 'var(--muted)' }}>
                   Esta lista não é uma prova nem um diagnóstico. Ela mostra o que a maioria das
                   crianças já faz até essa idade. Se o seu filho ainda não faz algumas coisas,
                   converse com a equipe: quanto antes o apoio começa, melhor.
@@ -301,7 +301,7 @@ export const AprenderPage: React.FC<AprenderPageProps> = ({
                 style={{ background: 'var(--sun-l)' }}
                 onClick={() => onChangeTema('idade')}
               >
-                <span className="ico" style={{ background: '#fff' }}>👶</span>
+                <span className="ico" style={{ background: 'var(--card)' }}>👶</span>
                 <h3>Desenvolvimento por idade</h3>
                 <p>O que esperar em cada fase, de 1 a 10 anos.</p>
                 <div className="meta-inline">

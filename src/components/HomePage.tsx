@@ -155,7 +155,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <span className="blob" style={{ width: 140, height: 140, background: '#9B7BF5', left: -40, bottom: -60 }} />
 
         <div style={{ position: 'relative' }}>
-          <span className="tag" style={{ background: '#fff' }}>
+          <span className="tag" style={{ background: 'var(--card)' }}>
             Ludicamente, Orientação Parental · Portal das famílias
           </span>
           <h1 style={{ marginTop: 10 }}>
@@ -212,7 +212,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <div className="dica-semana" style={{ marginBottom: 14 }}>
             <span className="ic">💡</span>
             <div>
-              <span className="tag" style={{ background: '#fff' }}>Recado da semana</span>
+              <span className="tag" style={{ background: 'var(--card)' }}>Recado da semana</span>
               <p style={{ margin: '8px 0 0', fontSize: '1.05rem', fontWeight: 700 }}>{config.dica}</p>
             </div>
           </div>
@@ -221,7 +221,7 @@ export const HomePage: React.FC<HomePageProps> = ({
         <div className="dica-semana">
           <span className="ic">{artigoSemana.e}</span>
           <div style={{ flex: 1 }}>
-            <span className="tag" style={{ background: '#fff' }}>💡 Leitura da semana</span>
+            <span className="tag" style={{ background: 'var(--card)' }}>💡 Leitura da semana</span>
             <h3 style={{ fontSize: '1.3rem', marginTop: 8 }}>{artigoSemana.titulo}</h3>
             <p style={{ margin: '4px 0 0', color: 'var(--muted)' }}>{artigoSemana.resumo}</p>
             <div className="btns" style={{ marginTop: 10 }}>
@@ -437,13 +437,13 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Um convite para hoje */}
       <div className="secao">
-        <div className="widget" style={{ background: 'linear-gradient(135deg, var(--mint-l), #fff)' }}>
+        <div className="widget" style={{ background: 'linear-gradient(135deg, var(--mint-l), var(--card))' }}>
           <h3>🎈 Um convite para hoje</h3>
           <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', marginTop: 10 }}>
             <span style={{ fontSize: '2.4rem', lineHeight: 1 }}>{convite.e}</span>
             <div>
               <b style={{ fontSize: '1.1rem' }}>{convite.nome}</b>
-              <p style={{ margin: '4px 0', color: '#4a4566' }}>{convite.como}</p>
+              <p style={{ margin: '4px 0', color: 'var(--muted)' }}>{convite.como}</p>
               <div className="meta-inline">
                 <span>{convite.area}</span>
                 <span aria-hidden="true">·</span>

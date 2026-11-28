@@ -16,6 +16,10 @@ import { isString, parseStoredArray } from './utils/localStorage';
 import { parseHash, catalogRouteToHash, overlayHash, type MainTab } from './utils/routes';
 
 
+import { parseTheme, resolveTheme, THEME_KEY, type ThemePreference } from './utils/theme';
+
+import { LOCALE_KEY, messages, parseLocale, type Locale } from './utils/locale';
+
 const READ_KEY = 'ludicamente.lidos';
 const FONT_KEY = 'ludicamente.fs';
 
@@ -42,6 +46,32 @@ export default function App() {
     window.addEventListener('popstate', sync);
     return () => { window.removeEventListener('hashchange', sync); window.removeEventListener('popstate', sync); };
   }, []);
+
+  const [locale, setLocale] = useState<Locale>(() => {
+    try { return parseLocale(localStorage.getItem(LOCALE_KEY)); } catch { return 'pt-BR'; }
+  });
+  const t = messages[locale];
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = `Ludicamente | ${t.subtitle}`;
+    try { localStorage.setItem(LOCALE_KEY, locale); } catch { /* storage optional */ }
+  }, [locale, t]);
+
+  const [theme, setTheme] = useState<ThemePreference>(() => {
+    try { return parseTheme(localStorage.getItem(THEME_KEY)); } catch { return 'system'; }
+  });
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)');
+    const apply = () => {
+      const resolved = resolveTheme(theme, media.matches);
+      document.documentElement.dataset.theme = resolved;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute('content', resolved === 'dark' ? '#161421' : '#FFF8EF');
+    };
+    apply();
+    try { localStorage.setItem(THEME_KEY, theme); } catch { /* storage optional */ }
+    media.addEventListener('change', apply);
+    return () => media.removeEventListener('change', apply);
+  }, [theme]);
 
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [fontSize, setFontSize] = useState<number>(() => {
@@ -142,13 +172,13 @@ export default function App() {
             type="button"
             className="brand"
             onClick={() => navigateTab('inicio')}
-            aria-label="Voltar para a página inicial"
+            aria-label={t.backHome}
           >
             <BrotinhoMascot width={46} />
             <span className="brand-tx">
               <b>Ludicamente</b>
-              <small className="l1">Orientação Parental · Portal das famílias</small>
-              <small className="l2">Psicologia, psicopedagogia e estudos</small>
+              <small className="l1">{t.subtitle}</small>
+              <small className="l2">{t.specialty}</small>
             </span>
           </button>
 
@@ -156,22 +186,22 @@ export default function App() {
             <button
               type="button"
               onClick={() => navigate(overlayHash('#busca', window.location.hash))}
-              aria-label="Buscar no portal"
-              title="Buscar no portal"
+              aria-label={t.search}
+              title={t.search}
             >
               🔍
             </button>
             <button
               type="button"
               onClick={() => setFontSize((f) => Math.max(14, f - 1))}
-              aria-label="Diminuir fonte"
+              aria-label={t.decrease}
             >
               A−
             </button>
             <button
               type="button"
               onClick={() => setFontSize((f) => Math.min(22, f + 1))}
-              aria-label="Aumentar fonte"
+              aria-label={t.increase}
             >
               A+
             </button>
@@ -181,21 +211,35 @@ export default function App() {
               aria-current={activeTab === 'sobre' ? 'page' : undefined}
               onClick={() => navigateTab('sobre')}
             >
-              👩‍⚕️ <span>Quem sou</span>
+              👩‍⚕️ <span>{t.about}</span>
             </button>
             <button
               type="button"
               className="ia-top-btn"
               onClick={() => openAiWithPrompt()}
-              disabled aria-label="IA indisponível nesta prévia"
+              disabled aria-label={t.aiUnavailable}
             >
-              🤖 <span>IA em preparação</span>
+              🤖 <span>{t.ai}</span>
             </button>
           </div>
         </div>
+        <div className="wrap appearance-bar">
+          <label htmlFor="portal-theme">{t.appearance}</label>
+          <select id="portal-theme" value={theme} onChange={event => setTheme(parseTheme(event.target.value))}>
+            <option value="system">{t.system}</option>
+            <option value="light">{t.light}</option>
+            <option value="dark">{t.dark}</option>
+          </select>
+          <label htmlFor="portal-language">{t.language}</label>
+          <select id="portal-language" value={locale} onChange={event => setLocale(parseLocale(event.target.value))}>
+            <option value="pt-BR" lang="pt-BR">Português (Brasil)</option>
+            <option value="en" lang="en">English</option>
+            <option value="es" lang="es">Español</option>
+          </select>
+        </div>
       </header>
 
-      <nav className="tabs" aria-label="Navegação principal">
+      <nav className="tabs" aria-label={t.nav}>
         <div className="wrap" role="tablist">
           <button
             type="button"
@@ -205,8 +249,8 @@ export default function App() {
             onClick={() => navigateTab('inicio')}
           >
             <span className="e">🏠</span>
-            <span className="n-longo">Início</span>
-            <span className="n-curto">Início</span>
+            <span className="n-longo">{t.home}</span>
+            <span className="n-curto">{t.home}</span>
           </button>
           <button
             type="button"
@@ -216,8 +260,8 @@ export default function App() {
             onClick={() => openPage(null)}
           >
             <span className="e">🧭</span>
-            <span className="n-longo">Páginas</span>
-            <span className="n-curto">Páginas</span>
+            <span className="n-longo">{t.pages}</span>
+            <span className="n-curto">{t.pages}</span>
           </button>
           <button
             type="button"
@@ -227,8 +271,8 @@ export default function App() {
             onClick={() => navigateTab('aprender')}
           >
             <span className="e">📚</span>
-            <span className="n-longo">Aprender</span>
-            <span className="n-curto">Aprender</span>
+            <span className="n-longo">{t.learn}</span>
+            <span className="n-curto">{t.learn}</span>
           </button>
           <button
             type="button"
@@ -238,8 +282,8 @@ export default function App() {
             onClick={() => navigateTab('crianca')}
           >
             <span className="e">🧸</span>
-            <span className="n-longo">Com a criança</span>
-            <span className="n-curto">Criança</span>
+            <span className="n-longo">{t.child}</span>
+            <span className="n-curto">{t.childShort}</span>
           </button>
           <button
             type="button"
@@ -249,14 +293,16 @@ export default function App() {
             onClick={() => navigateTab('familia')}
           >
             <span className="e">💛</span>
-            <span className="n-longo">Para a família</span>
-            <span className="n-curto">Família</span>
+            <span className="n-longo">{t.family}</span>
+            <span className="n-curto">{t.familyShort}</span>
           </button>
         </div>
       </nav>
 
       <main className="wrap">
-        <div className="widget" role="status" style={{marginTop: 12, padding: 12}}>Prévia técnica V0.4.4 · em homologação. IA, agendamentos, mensagens e acesso administrativo estão desativados. Não insira dados pessoais.</div>
+        <div className="widget" role="status" style={{marginTop: 12, padding: 12}}>{t.preview}</div>
+        {t.translationNotice && <p className="widget" role="status">{t.translationNotice}</p>}
+        <div lang="pt-BR">
         {activeTab === 'inicio' && (
           <HomePage
             config={config}
@@ -343,14 +389,15 @@ export default function App() {
         {activeTab === 'sobre' && <SobrePage config={config} />}
 
         {activeTab === 'admin' && <div className="widget" role="status"><h2>Área administrativa em preparação</h2><p>{PREVIEW_MESSAGE}</p></div>}
+        </div>
       </main>
 
       <footer>
         <div className="wrap">
           <div>
-            <h3>🌱 Ludicamente, Orientação Parental</h3>
+            <h3>🌱 {t.footerTitle}</h3>
             <p>
-              Conteúdos de Psicologia, Psicopedagogia, Neurodiversidade e Orientação Parental em linguagem acolhedora para famílias.
+              {t.footerDescription}
             </p>
             <div className="btns" style={{ marginTop: 12 }}>
               <button
@@ -358,33 +405,34 @@ export default function App() {
                 className="btn light sm"
                 disabled onClick={() => navigateTab('admin')}
               >
-                🔒 Administração em preparação
+                🔒 {t.admin}
               </button>
               <button
                 type="button"
                 className="btn coral sm"
                 disabled onClick={() => openAiWithPrompt()}
               >
-                🤖 IA em preparação
+                🤖 {t.ai}
               </button>
             </div>
           </div>
 
           <div>
-            <h3>Atendimento &amp; Apoio</h3>
+            <h3>{t.support}</h3>
             <p>
-              📍 {config?.local || 'Locais de atendimento a confirmar'}
+              📍 {config?.local || t.locations}
             </p>
-            <p>🕘 {config?.horario || 'Horários a confirmar'}</p>
+            <p>🕘 {config?.horario || t.hours}</p>
             {config?.whatsapp ? <p>💬 WhatsApp: {config.whatsapp}</p> : null}
           </div>
 
           <p className="peq">
-            Este portal tem caráter educativo e de apoio às famílias; não substitui avaliação ou atendimento clínico individualizado.
+            {t.disclaimer}
           </p>
         </div>
       </footer>
 
+      <div lang="pt-BR">
       <ContentModal
         target={modalTarget}
         onClose={closeModal}
@@ -398,9 +446,10 @@ export default function App() {
         onToast={showToast}
         onOpenAiWithQuestion={(q) => openAiWithPrompt(q)}
       />
+      </div>
 
       {toastMsg ? (
-        <div className="toast" role="status" aria-live="polite">
+        <div className="toast" lang="pt-BR" role="status" aria-live="polite">
           {toastMsg}
         </div>
       ) : null}

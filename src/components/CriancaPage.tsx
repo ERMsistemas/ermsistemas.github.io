@@ -736,7 +736,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
               <button type="button" className="chip" aria-pressed={boardVoice === 'masculina'} onClick={() => selectBoardVoice('masculina')}>👨 Masculina</button>
             </div>
             <label htmlFor="board-device-voice">Outras vozes em português</label>
-            <select id="board-device-voice" value={deviceVoices.some(v => `device:${v.voiceURI}` === boardVoice) ? boardVoice : ''} onChange={e => selectBoardVoice(e.target.value ? parseBoardVoice(e.target.value) : 'feminina')} style={{maxWidth: '100%', minWidth: 0, padding: '9px 12px', border: '1px solid #d8d5e1', borderRadius: 12, background: '#fff', color: 'var(--ink)'}}>
+            <select id="board-device-voice" value={deviceVoices.some(v => `device:${v.voiceURI}` === boardVoice) ? boardVoice : ''} onChange={e => selectBoardVoice(e.target.value ? parseBoardVoice(e.target.value) : 'feminina')} style={{maxWidth: '100%', minWidth: 0, padding: '9px 12px', border: '1px solid var(--line)', borderRadius: 12, background: 'var(--card)', color: 'var(--ink)'}}>
               <option value="">{deviceVoices.length ? 'Escolher voz do dispositivo' : 'Nenhuma outra voz disponível'}</option>
               {deviceVoices.map(v => <option key={v.voiceURI} value={`device:${v.voiceURI}`}>{v.name} ({v.lang}){v.localService ? '' : ' · serviço online'}</option>)}
             </select>
@@ -1266,7 +1266,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
                     type="button"
                     className="pcard"
                     style={{
-                      background: 'swatch' in op && op.swatch ? op.swatch : '#fff',
+                      background: 'swatch' in op && op.swatch ? op.swatch : 'var(--card)',
                       color: 'swatch' in op && op.swatch ? '#fff' : 'var(--ink)',
                       borderColor: 'var(--line)',
                       textShadow: 'swatch' in op && op.swatch ? '0 1px 4px rgba(0,0,0,0.4)' : undefined,
@@ -1599,7 +1599,7 @@ export const CriancaPage: React.FC<CriancaPageProps> = ({
       {activeTool === 'brincadeiras' && (
         <div style={{ display: 'grid', gap: 18 }}>
           <div className="roleta">
-            <span className="tag" style={{ background: '#fff' }}>🎡 Roleta do brincar sem tela</span>
+            <span className="tag" style={{ background: 'var(--card)' }}>🎡 Roleta do brincar sem tela</span>
             <div className="disp">
               <span>{BRINCADEIRAS[roletaIdx].e}</span>
               <span>{BRINCADEIRAS[roletaIdx].nome}</span>

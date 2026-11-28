@@ -204,7 +204,7 @@ export const LibrarySupportPages: React.FC<LibrarySupportPagesProps> = ({
               const target = item.route ? readingTargetFromRoute(item.route) : null;
               const material = target ? resolveReading(target, remoteArtigos, remoteEstudos, remoteCartilhas) : null;
               return (
-                <div key={`${item.kind}-${item.id}`} className="card" style={{ background: '#fff' }}>
+                <div key={`${item.kind}-${item.id}`} className="card" style={{ background: 'var(--card)' }}>
                   <div className="meta-inline" style={{ marginTop: 0, paddingTop: 0 }}>
                     <span>{ar.e} {ar.nome}</span>
                     <span aria-hidden="true">·</span>
@@ -497,7 +497,7 @@ export const LibrarySupportPages: React.FC<LibrarySupportPagesProps> = ({
                   <span>{item.cidade}</span>
                 </div>
                 <h3>{item.nome}</h3>
-                <p style={{ margin: 0, fontWeight: 700, color: 'var(--coral)' }}>{item.especialidade}</p>
+                <p style={{ margin: 0, fontWeight: 700, color: 'var(--coral-text)' }}>{item.especialidade}</p>
                 <p style={{ margin: 0, color: 'var(--muted)' }}>{item.descricao}</p>
                 <p className="nota" style={{ marginTop: 'auto' }}>
                   <b>Como acessar:</b> {item.contato}

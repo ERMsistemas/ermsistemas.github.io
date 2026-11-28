@@ -32,9 +32,9 @@ export const SobrePage: React.FC<SobrePageProps> = ({ config }) => {
           <BrotinhoMascot width={130} />
         </div>
         <div style={{ position: 'relative' }}>
-          <span className="tag" style={{ background: '#fff' }}>👋 Conheça o projeto</span>
+          <span className="tag" style={{ background: 'var(--card)' }}>👋 Conheça o projeto</span>
           <h1 style={{ marginTop: 8 }}>Ludicamente</h1>
-          <div style={{ fontWeight: 800, color: '#4a4566', margin: '4px 0 10px' }}>
+          <div style={{ fontWeight: 800, color: 'var(--muted)', margin: '4px 0 10px' }}>
             Orientação parental · Conteúdo educativo
           </div>
           <p style={{ margin: 0, whiteSpace: 'pre-line' }}>{getField('sobre')}</p>
@@ -74,10 +74,10 @@ export const SobrePage: React.FC<SobrePageProps> = ({ config }) => {
       <div className="secao two">
         <div className="widget">
           <h3>🌱 Nossa proposta educativa</h3>
-          <p style={{ margin: '0 0 10px', color: '#4a4566' }}>
+          <p style={{ margin: '0 0 10px', color: 'var(--muted)' }}>
             A criança pode aprender brincando, dentro da rotina e a partir de seus interesses. O conteúdo incentiva comunicação, autonomia e bem-estar, respeitando o tempo de cada criança.
           </p>
-          <p style={{ margin: 0, color: '#4a4566' }}>
+          <p style={{ margin: 0, color: 'var(--muted)' }}>
             A família e a escola fazem parte do processo: orientação aos pais e parceria com os professores
             ajudam a criança a levar o que aprende para a vida.
           </p>

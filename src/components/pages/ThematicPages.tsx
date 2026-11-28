@@ -426,7 +426,7 @@ export const ThematicPages: React.FC<ThematicPagesProps> = ({
             {CONTROLE_PARENTAL_FAIXAS.map((f) => (
               <div key={f.faixa} className="card" style={{ background: 'var(--bg)' }}>
                 <h3>{f.faixa}</h3>
-                <p style={{ color: 'var(--coral)', fontWeight: 800 }}>{f.limite}</p>
+                <p style={{ color: 'var(--coral-text)', fontWeight: 800 }}>{f.limite}</p>
                 <p>{f.foco}</p>
               </div>
             ))}

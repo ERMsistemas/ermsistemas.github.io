@@ -305,7 +305,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    background: m.done ? 'var(--mint-l)' : '#fff',
+                    background: m.done ? 'var(--mint-l)' : 'var(--card)',
                   }}
                 >
                   <label style={{ display: 'flex', gap: 10, alignItems: 'center', fontWeight: 700, cursor: 'pointer' }}>
@@ -418,7 +418,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenAiChat('Quero agendar um horário!')}
-                  style={{ background: 'none', border: 'none', padding: 0, textDecoration: 'underline', fontWeight: 800, color: 'var(--coral)' }}
+                  style={{ background: 'none', border: 'none', padding: 0, textDecoration: 'underline', fontWeight: 800, color: 'var(--coral-text)' }}
                 >
                   Brotinho IA pelo chatbot
                 </button>.
@@ -551,7 +551,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                 <div style={{ background: 'var(--bg)', borderRadius: 18, padding: 14, marginTop: 14 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <b>Código: {lookupResult.codigo}</b>
-                    <span className="tag" style={{ background: '#fff' }}>
+                    <span className="tag" style={{ background: 'var(--card)' }}>
                       {lookupResult.status.toUpperCase()}
                     </span>
                   </div>
@@ -774,7 +774,7 @@ export const FamiliaPage: React.FC<FamiliaPageProps> = ({
                                   ? 'var(--mint-l)'
                                   : picked
                                     ? 'var(--coral-l)'
-                                    : '#fff',
+                                    : 'var(--card)',
                             borderColor: picked ? 'var(--ink)' : 'transparent',
                           }}
                           onClick={() => {

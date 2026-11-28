@@ -18,6 +18,8 @@ import {
   SiteConfigData,
 } from '../services/preview';
 import { BrotinhoMascot } from './BrotinhoMascot';
+import { resolveReading } from '../utils/readingMaterial';
+import { ReadingActions } from './ReadingActions';
 
 const FALAS_MASCOTE = [
   'Oi! Eu sou o Brotinho 🌱 Vamos explorar?',
@@ -268,40 +270,41 @@ export const HomePage: React.FC<HomePageProps> = ({
 
       {/* Novidades do acervo local e publicações futuras */}
       {(
-        <div className="secao">
-          <h2>✨ Novidades</h2>
+        <section className="secao" aria-labelledby="novidades-titulo">
+          <h2 id="novidades-titulo">✨ Novidades</h2>
           <p className="sub">Textos, estudos, vídeos e cartilhas acrescentados recentemente.</p>
           <p className="sub">{novidades.some(item => item.criadoEm > 0) ? "Publicações recentes e destaques do acervo inicial." : "Conheça os destaques do acervo inicial do Ludicamente."}</p>
           <div className="grid">
             {novidades.map((item) => {
               const ar = AREAS[item.area as keyof typeof AREAS] || AREAS.psicologia;
+              const target = item.kind === 'video' ? null : { kind: item.kind, id: item.id };
+              const material = target ? resolveReading(target, remoteArtigos, remoteEstudos, remoteCartilhas) : null;
               return (
-                <button
-                  key={`${item.kind}-${item.id}`}
-                  type="button"
-                  className="card"
-                  onClick={() => {
-                    if (item.kind === 'video') {
-                      if (item.link && /^https:\/\//i.test(item.link)) window.open(item.link, '_blank', 'noopener,noreferrer');
-                      else onNavigateTab('aprender');
-                    } else {
-                      onOpenModalItem(item.kind, item.id);
-                    }
-                  }}
-                >
+                <article key={`${item.kind}-${item.id}`} className="card">
                   <span className="ico" style={{ background: `var(--${ar.cor}-l)` }}>
                     {item.emoji}
                   </span>
                   <h3>{item.titulo}</h3>
                   <p>{item.resumo}</p>
-                  <div className="meta-inline">
-                    <span>{ar.nome}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{item.kind.includes("cartilha") ? "Cartilha" : item.kind.includes("estudo") ? "Estudo" : item.kind === "video" ? "Vídeo" : "Texto"}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{item.criadoEm > 0 ? new Date(item.criadoEm).toLocaleDateString("pt-BR") : "Acervo inicial"}</span>
+                  <div style={{ marginTop: 'auto', paddingTop: 8 }}>
+                    <div className="meta-inline" style={{ marginTop: 0 }}>
+                      <span>{ar.nome}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.kind.includes("cartilha") ? "Cartilha" : item.kind.includes("estudo") ? "Estudo" : item.kind === "video" ? "Vídeo" : "Texto"}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{item.criadoEm > 0 ? new Date(item.criadoEm).toLocaleDateString("pt-BR") : "Acervo inicial"}</span>
+                    </div>
+                    {material && target ? (
+                      <ReadingActions material={material} onOpen={() => onOpenModalItem(target.kind, target.id)} />
+                    ) : item.kind === 'video' ? (
+                      <div className="btns" style={{ marginTop: 8 }}>
+                        {item.link && /^https:\/\//i.test(item.link) ? (
+                          <a className="btn sky sm" href={item.link} target="_blank" rel="noopener noreferrer">▶ Assistir</a>
+                        ) : <button type="button" className="btn sky sm" onClick={() => onNavigateTab('aprender')}>Ver em Aprender</button>}
+                      </div>
+                    ) : <p className="nota">Material indisponível nesta prévia.</p>}
                   </div>
-                </button>
+                </article>
               );
             })}
           </div>
@@ -311,7 +314,7 @@ export const HomePage: React.FC<HomePageProps> = ({
               📚 Ver tudo em Aprender
             </button>
           </div>
-        </div>
+        </section>
       )}
 
       {/* Próximos encontros */}

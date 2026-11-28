@@ -256,7 +256,7 @@ export default function App() {
       </nav>
 
       <main className="wrap">
-        <div className="widget" role="status" style={{marginTop: 12, padding: 12}}>Prévia técnica V0.4.3 · em homologação. IA, agendamentos, mensagens e acesso administrativo estão desativados. Não insira dados pessoais.</div>
+        <div className="widget" role="status" style={{marginTop: 12, padding: 12}}>Prévia técnica V0.4.4 · em homologação. IA, agendamentos, mensagens e acesso administrativo estão desativados. Não insira dados pessoais.</div>
         {activeTab === 'inicio' && (
           <HomePage
             config={config}

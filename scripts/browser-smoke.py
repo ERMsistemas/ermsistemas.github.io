@@ -46,6 +46,30 @@ with tempfile.TemporaryDirectory() as temp:
                     go('#familia/'+item)
                     if item in blocked_family: expect(page.get_by_role('heading',name='Recurso em preparação',exact=True)).to_be_visible()
                 go('#inicio');expect(page.get_by_role('heading',name='✨ Novidades')).to_be_visible()
+                news=page.locator('section[aria-labelledby="novidades-titulo"]')
+                cards=news.locator('article.card')
+                expect(cards).to_have_count(6)
+                for i in range(6):
+                    for action in ['👀 Abrir','⬇ Baixar','🖨️ Imprimir']:
+                        expect(cards.nth(i).get_by_role('button',name=action,exact=True)).to_be_visible()
+                first=cards.first
+                news_title=first.locator('h3').inner_text()
+                first.get_by_role('button',name='👀 Abrir',exact=True).click()
+                expect(page.get_by_role('dialog',name=news_title,exact=True)).to_be_visible()
+                page.get_by_role('button',name='Fechar leitura',exact=True).click()
+                expect(page).to_have_url(base+'#inicio')
+                with page.expect_download() as news_download:
+                    first.get_by_role('button',name='⬇ Baixar',exact=True).click()
+                assert news_download.value.suggested_filename.endswith('.txt')
+                assert news_title in Path(news_download.value.path()).read_text(encoding='utf-8')
+                page.evaluate("""() => { const original = window.open.bind(window); window.open = (...args) => {const w = original(...args); if(w) w.print = () => {w.document.documentElement.dataset.printRequested = 'true';}; return w;}; }""")
+                with page.expect_popup() as news_popup:
+                    first.get_by_role('button',name='🖨️ Imprimir',exact=True).click()
+                preview=news_popup.value
+                expect(preview.locator('h1')).to_have_text(news_title)
+                expect(preview.locator('article')).to_be_visible()
+                expect(preview.locator('html')).to_have_attribute('data-print-requested','true')
+                preview.close()
                 go('#crianca/prancha');expect(page.get_by_role('button',name='👩 Feminina')).to_be_visible();expect(page.get_by_role('button',name='👨 Masculina')).to_be_visible()
                 page.get_by_role('button',name='👨 Masculina').click();expect(page.get_by_role('button',name='👨 Masculina')).to_have_attribute('aria-pressed','true')
                 page.reload();expect(page.get_by_role('button',name='👨 Masculina')).to_have_attribute('aria-pressed','true')
